@@ -21,33 +21,37 @@
  .warn{color:#d29922} pre{white-space:pre-wrap;font-size:12px;color:#8b949e}
 </style></head><body>
 <header><h1>Инвестиции · дашборд</h1>
-<div class="meta">собран 2026-12-04T04:05:36Z · хеш c514720e562a · агрегаты + costs + режимы · без параметров правила и секретов</div></header>
+<div class="meta">собран 2026-12-04T04:28:48Z · хеш c514720e562a · агрегаты + costs + значимость + бенчмарки · без параметров правила и секретов</div></header>
 <div class="grid">
-<div class="card"><h2>Гейты → деньги</h2><div class="gates"><div class="gate on">OOS-edge (H3)</div><div class="gate off">Форвард ≥50 закрытых</div><div class="gate off">news-гейт</div><div class="gate off">testnet</div><div class="gate off">Реальные деньги</div></div>
-<div class="meta" style="margin-top:10px">реальные деньги только после: форвард≥50 + Expectancy&gt;0 + news + testnet</div></div>
-<div class="card"><h2>Overview · in-sample vs OOS</h2><table>
-<tr><th>гип.</th><th>n train</th><th>E in-sample</th><th>n OOS</th><th>E OOS</th><th>E ×1.5</th><th>E ×2</th><th>win</th></tr>
-['<tr><td>H3</td><td>681</td><td class="neg">-0.0104</td><td>347</td><td class="pos">+0.0751</td><td class="pos">+0.0526</td><td class="pos">+0.0301</td><td>28.8%</td></tr>', '<tr><td>H4</td><td>1691</td><td class="neg">-0.1112</td><td>793</td><td class="neg">-0.1938</td><td class="neg">-0.2636</td><td class="neg">-0.3334</td><td>31.0%</td></tr>']</table>
-<div class="warn">H3: in-sample отрицателен, OOS положителен за счёт ралли — тонкий режимный edge, не устойчивая альфа.</div></div>
-<div class="card"><h2>Форвард H3 (бумага)</h2><table>
+<div class="card"><h2>Гейты → деньги</h2><div class="gates"><div class="gate off">OOS-edge значим (H3)</div><div class="gate on">OOS n≥200</div><div class="gate on">cost×1.5 &gt; 0</div><div class="gate off">Форвард ≥50 закрытых</div><div class="gate off">news-гейт</div><div class="gate off">testnet</div><div class="gate off">Реальные деньги</div></div>
+<div class="meta" style="margin-top:10px">деньги только после: edge ЗНАЧИМ (t≥2, CI∌0) + форвард≥50 + cost×1.5&gt;0 + news + testnet</div></div>
+<div class="card"><h2>Overview · OOS + значимость</h2><table>
+<tr><th>гип.</th><th>n OOS</th><th>E OOS</th><th>sd</th><th>se</th><th>t</th><th>CI 95%</th><th>вердикт</th></tr>
+['<tr><td>H3</td><td>347</td><td class="pos">+0.0751</td><td>1.0458</td><td>0.0561</td><td>1.34</td><td>[-0.035, 0.1851]</td><td class="neg">не значим</td></tr>', '<tr><td>H4</td><td>793</td><td class="neg">-0.1938</td><td>1.4975</td><td>0.0532</td><td>-3.64</td><td>[-0.2981, -0.0896]</td><td class="neg">ЗНАЧИМ</td></tr>']</table>
+<div class="warn">H3: in-sample −0.010, OOS +0.075 но t≈1.34 — НЕ значим. Тонкий edge (≈0.02R) требует ~35,000 сделок для t=2 — недостижимо.</div></div>
+<div class="card"><h2>Бенчмарки · OOS-окно H3</h2><table>
+<tr><th>стратегия</th><th>доход</th><th>maxDD</th></tr>
+<tr><td>H3 (лонг risk-on/флэт)</td><td class="pos">+26.1%*</td><td class="neg">25.9%*</td></tr><tr><td>BTC buy&amp;hold</td><td class="neg">-40.8%</td><td class="neg">40.9%</td></tr><tr><td>корзина 60 пар (медиана)</td><td class="neg">-41.1%</td><td class="neg">52.7%</td></tr></table>
+<div class="meta">альфа H3 vs BTC: +66.9 п.п. — но это риск-менеджмент (флэт в risk-off), не альфа-сигнал. *R≈% при 1% риска.</div></div>
+<div class="card"><h2>Форвард H3 (фон)</h2><table>
 <tr><td>закрытых сделок</td><td>0</td></tr>
 <tr><td>открытых позиций</td><td>0</td></tr>
 <tr><td>BTC risk-on</td><td>False</td></tr>
-</table><div class="meta">BTC сейчас risk-off → входов нет. Срок до ≥50 закрытых зависит от возврата risk-on; при затяжном risk-off — месяцы, дату не обещаем.</div></div>
+</table><div class="meta">BTC сейчас risk-off → входов нет. Срок до ≥50 закрытых зависит от возврата risk-on; при затяжном risk-off — месяцы, дату не обещаем.</div><div class="warn">H3 — фон (сбор данных), не основной трек. К деньгам не продвигается без значимости+бенчмарка.</div></div>
 <div class="card"><h2>Режим-сегменты H3 (входы)</h2><table>
 <tr><th>режим</th><th>дней</th><th>сделок</th><th>E(R)</th></tr>
-<tr><td>on</td><td>43.9%</td><td>1028</td><td>+0.0184</td></tr><tr><td>off</td><td>41.3%</td><td>0</td><td>+0.0000</td></tr><tr><td>neutral</td><td>14.8%</td><td>0</td><td>+0.0000</td></tr></table><div class="meta">Все 1028 сделок H3 — только в risk-on (43.9% дней). Прибыль — режим-бета ралли, не стабильная альфа.</div></div>
+<tr><td>on</td><td>43.9%</td><td>1028</td><td>+0.0184</td></tr><tr><td>off</td><td>41.3%</td><td>0</td><td>+0.0000</td></tr><tr><td>neutral</td><td>14.8%</td><td>0</td><td>+0.0000</td></tr></table><div class="meta">Все 1028 сделок H3 — только в risk-on (43.9% дней). Прибыль — режим-бета ралли, не альфа.</div></div>
 <div class="card"><h2>Math · costs исполнения</h2><table>
 <tr><td>вход (maker)</td><td>0.02%</td></tr>
 <tr><td>выход (taker)</td><td>0.055%</td></tr>
 <tr><td>slippage выхода</td><td>0.05%</td></tr>
 <tr><td>за круг</td><td>0.125%</td></tr>
-</table><div class="meta">cost-sensitivity H3 OOS: ×1 +0.0751, ×1.5 +0.0526, ×2 +0.0301 — выживает до ×2</div></div>
+</table><div class="meta">cost-sensitivity H3 OOS: ×1 +0.0751, ×1.5 +0.0526, ×2 +0.0301</div></div>
 <div class="card" style="grid-column:1/-1"><h2>Trades · equity H3 (OOS, в R)</h2><div id="eq"></div>
-<div class="meta">final +26.05R · пик +51.91R · maxDD 25.86R · текущая просадка от пика 25.86R</div></div>
-<div class="card"><h2>DEX · новые листинги (H5)</h2><table>
+<div class="meta">final +26.05R · пик +51.91R · maxDD 25.86R · текущая просадка 25.86R</div></div>
+<div class="card"><h2>DEX · новые листинги (H6)</h2><table>
 <tr><th>тикер</th><th>возраст</th><th>объём 24ч</th><th>ликв.</th><th>набл.</th><th>диапазон цены</th></tr>
-<tr><td>ANTBUSDT</td><td>15д</td><td>$23,270,704</td><td>$598,188</td><td>набл. 3</td><td>$119.02–122.33</td></tr></table><div class="meta">один тикер = одна строка (последний снимок); история в «набл.»</div></div>
+<tr><td>ANTBUSDT</td><td>15д</td><td>$23,270,704</td><td>$598,188</td><td>набл. 3</td><td>$119.02–122.33</td></tr></table><div class="meta">один тикер = одна строка (последний снимок); история в «набл.»; микро-риск, не CEX</div></div>
 <div class="card"><h2>History · надёжность доставки</h2>
 <div class="meta">Аудит-факт (29.11 10:22 – 03.12 09:15): 22/30 = 73.3% · late 4 · пропуски 8</div>
 <table><tr><th>день (дек)</th><th>runner-слоты</th></tr><tr><td>01.12</td><td>4/4</td></tr><tr><td>02.12</td><td>4/4</td></tr><tr><td>03.12</td><td>4/4</td></tr></table>
