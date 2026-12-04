@@ -21,7 +21,7 @@
  .warn{color:#d29922} pre{white-space:pre-wrap;font-size:12px;color:#8b949e}
 </style></head><body>
 <header><h1>Инвестиции · дашборд</h1>
-<div class="meta">собран 2026-12-04T05:09:58Z · хеш c514720e562a · агрегаты + costs + значимость + бенчмарки · без параметров правила и секретов</div></header>
+<div class="meta">собран 2026-12-04T05:43:21Z · хеш c514720e562a · агрегаты + costs + значимость + бенчмарки · без параметров правила и секретов</div></header>
 <div class="grid">
 <div class="card"><h2>Гейты → деньги</h2><div class="gates"><div class="gate off">OOS-edge значим (H3)</div><div class="gate on">OOS n≥200</div><div class="gate on">cost×1.5 &gt; 0</div><div class="gate off">Форвард ≥50 закрытых</div><div class="gate off">news-гейт</div><div class="gate off">testnet</div><div class="gate off">Реальные деньги</div></div>
 <div class="meta" style="margin-top:10px">деньги только после: edge ЗНАЧИМ (t≥2, CI∌0) + форвард≥50 + cost×1.5&gt;0 + news + testnet</div></div>
@@ -47,8 +47,14 @@
 <tr><td>slippage выхода</td><td>0.05%</td></tr>
 <tr><td>за круг</td><td>0.125%</td></tr>
 </table><div class="meta">cost-sensitivity H3 OOS: ×1 +0.0751, ×1.5 +0.0526, ×2 +0.0301</div></div>
-<div class="card" style="grid-column:1/-1"><h2>Trades · equity H3 (OOS, в R)</h2><div id="eq"></div>
-<div class="meta">final +26.05R · пик +51.91R · maxDD 25.86R · текущая просадка 25.86R</div></div>
+<div class="card" style="grid-column:1/-1"><h2>Trades · equity H3 (OOS-бэктест, в R)</h2><div id="eq"></div>
+<div class="meta">OOS-бэктест · окно 2026-01-21–2026-10-13 · кэш по 2026-12-03 · НЕ live</div>
+<div class="meta">final +26.05R · пик +51.91R · maxDD 25.86R · текущая просадка 25.86R</div>
+<div class="warn">Обрыв equity после 13.10 — НЕ смерть стратегии: BTC risk-off с 15.10 (50 из 52 дней), H3 лонг-only в risk-on → входов нет. Ноябрь — инфраструктурная фаза (сбор/аудит), торговли не было.</div></div>
+<div class="card"><h2>FORWARD B (бумага, allocation с 03.12)</h2>
+<div class="meta">дней 0 · режим risk-off · переключений 0 · ret_B +0.00% vs пассив +0.00% · DD_B 0.0% vs пассив 0.0%</div>
+<div class="meta">статус: накопление (данных после базы ещё нет) · гейт B-forward: ≥1 переключение ИЛИ ≥60 дней без потери DD-преимущества</div>
+<div class="warn">0 закрытых сделок — это allocation-метрика (лонг risk-on / флэт risk-off), не счёт сделок. Сейчас risk-off → входов нет, накопление идёт. Срок не обещаем.</div></div>
 <div class="card"><h2>DEX · новые листинги (H6)</h2><table>
 <tr><th>тикер</th><th>возраст</th><th>объём 24ч</th><th>ликв.</th><th>набл.</th><th>диапазон цены</th></tr>
 <tr><td>ANTBUSDT</td><td>15д</td><td>$23,270,704</td><td>$598,188</td><td>набл. 3</td><td>$119.02–122.33</td></tr></table><div class="meta">один тикер = одна строка (последний снимок); история в «набл.»; микро-риск, не CEX</div></div>
@@ -56,20 +62,22 @@
 <div class="meta">Аудит-факт (29.11 10:22 – 03.12 09:15): 22/30 = 73.3% · late 4 · пропуски 8</div>
 <table><tr><th>день (дек)</th><th>runner-слоты</th></tr><tr><td>01.12</td><td>4/4</td></tr><tr><td>02.12</td><td>4/4</td></tr><tr><td>03.12</td><td>4/4</td></tr></table>
 <div class="meta">блок B (текущий): 12/12 = 100.0%</div></div>
-<div class="card"><h2>Multi-cycle · H3 risk-timing 2021–26</h2><table>
-<tr><th>цикл</th><th>H3 ret</th><th>H3 DD</th><th>H3 Calmar</th><th>BTC ret</th><th>BTC DD</th></tr>
-<tr><td>Bull 2021</td><td class="pos">+105%</td><td>28%</td><td>3.73</td><td class="pos">+116%</td><td>53%</td></tr><tr><td>Bear 2021-22</td><td class="neg">-52%</td><td>52%</td><td>-1.00</td><td class="neg">-76%</td><td>76%</td></tr><tr><td>Chop 2022-23</td><td class="pos">+28%</td><td>25%</td><td>1.14</td><td class="pos">+90%</td><td>20%</td></tr><tr><td>Bull 2023-24</td><td class="pos">+121%</td><td>16%</td><td>7.69</td><td class="pos">+121%</td><td>16%</td></tr><tr><td>Chop 2024</td><td class="neg">-36%</td><td>37%</td><td>-0.99</td><td class="neg">-11%</td><td>25%</td></tr><tr><td>Bull 2024</td><td class="pos">+74%</td><td>7%</td><td>10.62</td><td class="pos">+74%</td><td>7%</td></tr><tr><td>Bear/Chop 2025-26</td><td class="neg">-16%</td><td>33%</td><td>-0.50</td><td class="neg">-50%</td><td>58%</td></tr><tr><td><b>агрегат</b></td><td class="pos">+190%</td><td>52%</td><td>3.68</td><td class="pos">+77%</td><td>77%</td></tr></table><div class="meta">bootstrap ΔmaxDD(H3−BTC): mean -27.5% CI[-52.4%,-5.5%]</div>
-<div class="warn">survivorship: корзина — 10 blue-chip с историей с 2021; point-in-time universe недоступен (bias явный).</div></div>
-<div class="card"><h2>Allocation-гейт (Продукт B)</h2>
+<div class="card"><h2>Multi-cycle · H3 risk-timing vs BTC и корзина (2021–26)</h2><table>
+<tr><th>цикл</th><th>H3 ret</th><th>H3 DD</th><th>H3 Cal</th><th>BTC ret</th><th>BTC DD</th><th>корз ret</th><th>корз DD</th></tr>
+<tr><td>Bull 2021</td><td class="pos">+105%</td><td>28%</td><td>3.73</td><td class="pos">+116%</td><td>53%</td><td class="pos">+858%</td><td>63%</td></tr><tr><td>Bear 2021-22</td><td class="neg">-52%</td><td>52%</td><td>-1.00</td><td class="neg">-76%</td><td>76%</td><td class="neg">-76%</td><td>79%</td></tr><tr><td>Chop 2022-23</td><td class="pos">+28%</td><td>25%</td><td>1.14</td><td class="pos">+90%</td><td>20%</td><td class="pos">+33%</td><td>28%</td></tr><tr><td>Bull 2023-24</td><td class="pos">+121%</td><td>16%</td><td>7.69</td><td class="pos">+121%</td><td>16%</td><td class="pos">+118%</td><td>15%</td></tr><tr><td>Chop 2024</td><td class="neg">-36%</td><td>37%</td><td>-0.99</td><td class="neg">-11%</td><td>25%</td><td class="neg">-30%</td><td>42%</td></tr><tr><td>Bull 2024</td><td class="pos">+74%</td><td>7%</td><td>10.62</td><td class="pos">+74%</td><td>7%</td><td class="pos">+134%</td><td>13%</td></tr><tr><td>Bear/Chop 2025-26</td><td class="neg">-16%</td><td>33%</td><td>-0.50</td><td class="neg">-50%</td><td>58%</td><td class="neg">-68%</td><td>69%</td></tr><tr><td><b>агрегат</b></td><td class="pos">+190%</td><td>52%</td><td>3.68</td><td class="pos">+76%</td><td>77%</td><td class="pos">+249%</td><td>80%</td></tr></table><div class="meta">bootstrap ΔmaxDD(H3−корзина): mean -34.2% CI[-57.8%,-9.0%] · Calmar H3 3.68 vs корзина 3.10</div>
+<div class="meta">survivorship: корзина — 10 blue-chip с историей с 2021; point-in-time universe недоступен (bias явный).</div>
+<div class="warn"><b>Chop/bull-стоимость (H3 хуже корзины):</b> Bull 2021 (ret +105% vs +858%) · Chop 2022-23 (ret +28% vs +33%) · Bull 2023-24 (DD 16% vs 15%) · Chop 2024 (ret -36% vs -30%) · Bull 2024 (ret +74% vs +134%)</div></div>
+<div class="card"><h2>Allocation-гейт (Продукт B, честный)</h2>
 <div class="gates"><span class="gate on">ПРОЙДЕН</span></div>
-<div class="meta">maxDD 51.6% vs BTC 76.6% · Calmar 3.68 vs 1.00 · снижение ≥30% в 3 bear/chop-циклах (Bull'21 −47%, Bear'21-22 −32%, Bear/Chop'25-26 −44%) · across ≥2 цикла ✓</div></div>
-<div class="card"><h2>Listings-subset (H6 CEX)</h2>
-<div class="meta">n=1 сделок · значим=False · отсев: {'нет_данных': 5, 'объём<10M': 42, 'btc_not_risk_on': 1, 'нет_breakout': 4}</div>
-<div class="warn">event-study 53 листинга Binance/90д: наивный mean −3.3% (45% положит); subset (объём≥$10M + risk-on + day-1 breakout) n=1, R=−1.0 → не значим. Толстый listings-edge на CEX за 90д НЕ найден.</div></div>
+<div class="meta">гейт B = ΔmaxDD(H3−корзина) CI&lt;0 И Calmar(H3) ≥ Calmar(корзина). Результат: maxDD 51.6% vs 80.2%, Calmar 3.68 vs 3.10, bootstrap mean −34.2% CI[−57.8%, −9.0%] → значимо меньше просадки.</div>
+<div class="warn">Цена: доходность 189.7% vs корзина 248.9% — H3 проигрывает в bull-ралли (Bull'21: +105% vs +858%). Не «лучше рынка», не альфа.</div></div>
+<div class="card"><h2>Listings-subset (H6 CEX, ослабленный фильтр)</h2>
+<div class="meta">n=4 сделок · значим=False · отсев: {'нет_данных': 5, 'ликв<500k': 0, 'объём<2M': 111, 'btc_not_risk_on': 26, 'нет_breakout': 6}</div>
+<div class="warn">event-study 152 листинга Binance/365д: наивный mean ret30 −5.3% (45% положит). Subset v2 (объём≥$2M + risk-on + day-1 breakout, пре-рег 8f7cbf43): n=3, все −1R (0% win). Exploratory без ликв-апрокс: n=4, все −1R. Вывод: CEX-listings breakout-edge отсутствует → фокус DEX (H6 ANT).</div></div>
 <div class="card"><h2>Продукт (обещание группе)</h2>
-<div class="gates"><span class="gate on">B: allocation-гейт ПРОЙДЕН</span><span class="gate off">A: НЕ найден</span></div>
-<div class="meta">A — alpha-сигналы: сигналы с значимым edge (t≥2, CI∌0), лучше пассива. Статус: НЕ найден.</div>
-<div class="meta">B — risk-managed beta: меньше просадка, доходность ≈ рынок в risk-on (НЕ сигналы/альфа). Статус: allocation-гейт ПРОЙДЕН.</div>
+<div class="gates"><span class="gate on">B: allocation-гейт ПРОЙДЕН (vs корзина)</span><span class="gate off">A: НЕ найден</span></div>
+<div class="meta">A — alpha-сигналы: значимый OOS-edge (t≥2, CI∌0) + лучше пассива; поиск продолжается (listings/DEX). Статус: НЕ найден.</div>
+<div class="meta">B — risk-managed beta: МЕНЬШЕ ПРОСАДКА (51.6% vs 80.2%) ЦЕНОЙ ДОХОДНОСТИ (189.7% vs 248.9%); хуже в bull-ралли и chop. НЕ «лучше рынка», НЕ альфа. Статус: allocation-гейт ПРОЙДЕН (vs корзина).</div>
 <div class="warn">Никаких «сигналов с TP/гарантией». B = риск-менеджмент, не альфа. Деньги только после гейта продукта.</div></div>
 </div>
 <script>
