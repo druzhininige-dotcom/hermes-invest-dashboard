@@ -3,71 +3,136 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>37_Инвестиции — мониторинг рынка (подписка)</title>
+<title>Гермес · Мониторинг крипты и акций — продукт</title>
 <style>
   body { font-family: 'Segoe UI', Arial, sans-serif; background: #0d1117; color: #c9d1d9;
-         margin: 0; padding: 2rem 1rem; line-height: 1.5; }
-  .wrap { max-width: 960px; margin: 0 auto; }
-  h1 { font-size: 1.6rem; margin-bottom: .2rem; }
-  h2 { font-size: 1.15rem; margin: 1.8rem 0 .6rem; }
-  .sub { color: #8b949e; }
+         margin: 0; padding: 0; line-height: 1.55; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 1.2rem 1rem 3rem; }
+  nav { background: #161b22; border-bottom: 1px solid #30363d; }
+  nav .in { max-width: 980px; margin: 0 auto; display: flex; gap: 1.4rem; padding: .7rem 1rem; }
+  nav a { color: #58a6ff; text-decoration: none; }
+  nav a.active { color: #c9d1d9; font-weight: 700; }
+  h1 { font-size: 1.7rem; margin: .4rem 0 .2rem; }
+  h2 { font-size: 1.2rem; margin: 1.9rem 0 .6rem; }
+  .sub { color: #8b949e; font-size: 1.05rem; }
   .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px;
-          padding: 1.2rem; margin: 1rem 0; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
-  .plan { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 1.2rem; }
-  .plan b { font-size: 1.1rem; }
-  .price { font-size: 1.3rem; color: #58a6ff; }
+          padding: 1.2rem 1.3rem; margin: 1rem 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
+  .plan { background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+          padding: 1.2rem; display: flex; flex-direction: column; }
+  .plan b { font-size: 1.12rem; }
+  .price { font-size: 1.35rem; color: #58a6ff; margin: .2rem 0; }
+  .plan ul { margin: .4rem 0 .6rem 1.2rem; padding: 0; }
   .pro { border-color: #58a6ff; }
+  .team { border-color: #d29922; }
   .warn { background: #2d1b1b; border: 1px solid #b33; color: #ffb3b3; border-radius: 8px;
-          padding: .8rem 1rem; margin: 1rem 0; }
-  form { display: flex; flex-direction: column; gap: .7rem; max-width: 420px; }
+          padding: .55rem .9rem; margin: .7rem 0 0; font-size: .86rem; }
+  .warn-big { padding: .9rem 1rem; margin: 1.2rem 0; font-size: .95rem; }
+  form { display: flex; flex-direction: column; gap: .7rem; max-width: 430px; }
   input, select, button { padding: .6rem .8rem; border-radius: 8px; border: 1px solid #30363d;
           background: #0d1117; color: #c9d1d9; font-size: 1rem; }
   button { background: #1f6feb; border: none; color: #fff; cursor: pointer; }
   button:hover { background: #388bfd; }
   a { color: #58a6ff; }
-  .foot { color: #8b949e; font-size: .85rem; margin-top: 2rem; }
+  img { max-width: 100%; border: 1px solid #30363d; border-radius: 8px; margin: .5rem 0; }
+  .no-list { color: #f0b3b3; }
+  .yes-list { color: #7ee787; }
+  .foot { color: #8b949e; font-size: .84rem; margin-top: 2.2rem; }
 </style>
 </head>
 <body>
+<nav><div class="in">
+  <a href="index.html">Главная</a>
+  <a href="product.html" class="active">Продукт</a>
+  <a href="about.html">О проекте</a>
+</div></nav>
 <div class="wrap">
-  <h1>37_Инвестиции — мониторинг рынка</h1>
-  <p class="sub">Описание рынка и риск-контекст. Это информационный сервис.</p>
 
-  <div class="warn">
-    <b>Это НЕ торговые сигналы и НЕ инвестиционная рекомендация.</b><br>
-    Мы не гарантируем результат и не призываем покупать или продавать активы. Сервис описывает
-    рыночную ситуацию и риски. Решения принимаете только вы. Криптовалюты — высокорисковый
-    актив, возможна потеря всех средств.
+  <h1>Гермес · Мониторинг крипты и акций</h1>
+  <p class="sub">Описание рынка и риск-контекст. Не торговые рекомендации.</p>
+
+  <div class="warn warn-big">
+    <b>Это информационный сервис, не инвестиционная рекомендация.</b><br>
+    Мы не гарантируем результат и не призываем покупать или продавать активы.
+    Доход не гарантирован. Торговые решения и риски несёт пользователь.
   </div>
 
-  <h2>Что внутри</h2>
+  <h2>Что входит</h2>
   <div class="card">
+    <b>Дашборд — 12 блоков рынка:</b>
     <ul>
-      <li>Дашборд: режим рынка (risk-on / risk-off), перегрев фандинга, просадки, контекст производных.</li>
-      <li>Дайджесты: утро/вечер — новые монеты, ликвидность, отказы по фильтрам.</li>
-      <li>Алерты риска: carry-окна (перегрев фандинга), смена режима, аномалии глубины.</li>
-      <li>Защита от просадки: режим-фильтры, когда рынок не даёт входов.</li>
+      <li>Котировки BTC/ETH и ключевых активов</li>
+      <li>Просадки и режим рынка (risk-on / risk-off)</li>
+      <li>Объёмы и ликвидность</li>
+      <li>Индекс страха (VIX-аналог)</li>
+      <li>Фандинг и плата за удержание позиций</li>
+      <li>Открытый интерес (OI)</li>
+      <li>Соотношение лонги/шорты</li>
+      <li>Новостной контекст</li>
+      <li>Макро-фон</li>
+      <li>История кандидатов и отчётов</li>
+      <li>Алерты риска</li>
+      <li>Риск-профиль и издержки</li>
     </ul>
+    <b>Ежедневные дайджесты</b> — утро/вечер: новые монеты, ликвидность, отказы по фильтрам.<br>
+    <b>Алерты риска</b> — risk-off, страх &gt; 40, обвал глубины стакана, carry-окна.
   </div>
+
+  <h2>Чего здесь НЕТ</h2>
+  <div class="card">
+    <ul class="no-list">
+      <li>Торговых сигналов и рекомендаций покупать/продавать</li>
+      <li>Обещаний дохода и «гарантированной прибыли»</li>
+      <li>Управления вашими деньгами и призывов к сделкам</li>
+    </ul>
+    <p>Мы описываем рынок. Решения принимаете вы сами.</p>
+  </div>
+
+  <h2>Как выглядит</h2>
+  <div class="grid">
+    <div><img src="equity_H3.png" alt="Эквити H3"><p class="sub">Эквити и режимы (бумага)</p></div>
+    <div><img src="screen_аудит.png" alt="Аудит вердикт"><p class="sub">Вердикт аудита треков</p></div>
+    <div><img src="screen_план.png" alt="План в плюс"><p class="sub">План вывода в плюс</p></div>
+  </div>
+  <p><a href="index.html">Открыть демо-дашборд →</a></p>
 
   <h2>Тарифы (пре-рег)</h2>
   <div class="grid">
     <div class="plan">
-      <b>Free</b><div class="price">0 ₽</div>
-      <p>Дайджест в группе Telegram (утро/вечер). Описание рынка, без алертов.</p>
+      <b>Free</b><div class="price">0 ₽/мес</div>
+      <ul>
+        <li>Дайджест 2×/день (утро/вечер)</li>
+        <li>Публичный дашборд (GitHub Pages)</li>
+        <li>Алерты риска: risk-off, страх &gt; 40</li>
+      </ul>
+      <div class="warn">Информационный сервис, не инвестиционная рекомендация.
+        Доход не гарантирован. Торговые решения принимаете вы сами.</div>
     </div>
     <div class="plan pro">
       <b>Pro</b><div class="price">990 ₽/мес</div>
-      <p>Всё из Free + полный дашборд, алерты риска в личные сообщения, carry-окна.</p>
+      <ul>
+        <li>Всё из Free</li>
+        <li>Расширенный дашборд: история кандидатов, сценарии-анализ, carry-окна, stocks-панель</li>
+        <li>Приоритетная доставка</li>
+        <li>Архив отчётов</li>
+      </ul>
+      <div class="warn">Информационный сервис, не инвестиционная рекомендация.
+        Доход не гарантирован. Торговые решения принимаете вы сами.</div>
     </div>
-    <div class="plan">
+    <div class="plan team">
       <b>Team</b><div class="price">4 990 ₽/мес</div>
-      <p>Всё из Pro + API доступа к агрегатам (JSON), до 5 пользователей команды.</p>
+      <ul>
+        <li>Всё из Pro</li>
+        <li>API-доступ к данным (JSON)</li>
+        <li>Кастомные алерты</li>
+        <li>Поддержка</li>
+      </ul>
+      <div class="warn">Информационный сервис, не инвестиционная рекомендация.
+        Доход не гарантирован. Торговые решения принимаете вы сами.</div>
     </div>
   </div>
 
-  <h2>Заявка на подписку</h2>
+  <h2>Подписка</h2>
   <form id="form" onsubmit="return отправить()">
     <label for="tg">Ваш Telegram (ник или @username)</label>
     <input id="tg" name="tg" type="text" placeholder="@username" required>
@@ -75,18 +140,25 @@
     <select id="plan" name="plan">
       <option value="pro">Pro — 990 ₽/мес</option>
       <option value="team">Team — 4 990 ₽/мес</option>
-      <option value="free">Free — 0 ₽ (просто дайджест)</option>
+      <option value="free">Free — 0 ₽</option>
     </select>
     <button type="submit">Оставить заявку через Telegram-бота</button>
     <div id="статус" class="sub"></div>
   </form>
-  <p class="sub">Заявка уходит в Telegram-бота <b>@hermes_invest_bot</b>. Если кнопка не работает —
-  бот ещё подключается, напишите в группу «Крипта ИИ».</p>
+  <p class="sub">Заявка уходит в Telegram-бота <b>@hermes_invest_bot</b> (команды /start, /subscribe,
+  /tariff, /cancel). Оплата — после пре-рег через платёжную систему (тестовый режим на старте).</p>
+
+  <div class="card">
+    <b>Юридическая рамка</b>
+    <p>Сервис предоставляет информацию и аналитику рынка. Не является инвестиционной
+    рекомендацией. Не гарантирует доход. Торговые решения и риски несёт пользователь.
+    <a href="offer.html">Оферта (1 страница) →</a></p>
+  </div>
 
   <div class="foot">
-    Информационный сервис. Не является индивидуальной инвестиционной рекомендацией (ст. 6.1, 6.2
-    ФЗ «О рынке ценных бумаг»). Данные рынка — публичные API бирж. Цены тарифов — пре-рег, могут
-    измениться до запуска.
+    Информационный сервис (ст. 6.1, 6.2 ФЗ «О рынке ценных бумаг» — не является индивидуальной
+    инвестиционной рекомендацией). Данные — публичные API бирж. Цены тарифов — пре-рег,
+    могут измениться до запуска. Применимое право — РФ.
   </div>
 </div>
 <script>

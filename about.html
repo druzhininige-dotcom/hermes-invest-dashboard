@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>О проекте — Гермес · Мониторинг крипты и акций</title>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #0d1117; color: #c9d1d9;
+         margin: 0; padding: 0; line-height: 1.55; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 1.2rem 1rem 3rem; }
+  nav { background: #161b22; border-bottom: 1px solid #30363d; }
+  nav .in { max-width: 980px; margin: 0 auto; display: flex; gap: 1.4rem; padding: .7rem 1rem; }
+  nav a { color: #58a6ff; text-decoration: none; }
+  nav a.active { color: #c9d1d9; font-weight: 700; }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.15rem; margin-top: 1.6rem; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+          padding: 1.1rem 1.3rem; margin: 1rem 0; }
+  .warn { background: #2d1b1b; border: 1px solid #b33; color: #ffb3b3; border-radius: 8px;
+          padding: .8rem 1rem; margin: 1rem 0; }
+  a { color: #58a6ff; }
+  .foot { color: #8b949e; font-size: .84rem; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<nav><div class="in">
+  <a href="index.html">Главная</a>
+  <a href="product.html">Продукт</a>
+  <a href="about.html" class="active">О проекте</a>
+</div></nav>
+<div class="wrap">
+  <h1>О проекте</h1>
+  <div class="card">
+    <p><b>37_Инвестиции</b> — исследовательский проект по рынкам криптовалют и акций.
+    Собирает публичные данные бирж (Binance, Bybit и др.), агрегирует их и описывает
+    рыночную ситуацию: режим рынка, перегрев фандинга, ликвидность, риски.</p>
+    <p>Проект прошёл внутренний аудит (INV-022): направленные торговые сигналы со
+    статистически доказанным преимуществом не найдены. Итог — <b>пивот</b>: проект работает
+    как инструмент мониторинга и риск-контекста, а не как источник торговых рекомендаций.</p>
+    <p>Все данные и выводы публикуются как информация. Решения и риски — на пользователе.</p>
+  </div>
+  <div class="warn">
+    Сервис предоставляет информацию и аналитику рынка. Не является инвестиционной
+    рекомендацией. Не гарантирует доход. Торговые решения и риски несёт пользователь.
+  </div>
+  <h2>Как это работает</h2>
+  <div class="card">
+    <ul>
+      <li>Сканеры собирают данные с публичных API бирж по расписанию</li>
+      <li>Дайджесты уходят в Telegram 2×/день</li>
+      <li>Дашборд пересобирается при каждом отчёте и публикуется на GitHub Pages</li>
+      <li>Алерты риска срабатывают по порогам (risk-off, страх &gt; 40, обвал глубины)</li>
+    </ul>
+  </div>
+  <p><a href="product.html">Тарифы и подписка →</a></p>
+  <div class="foot">
+    Информационный сервис. Применимое право — РФ. Контакты: группа «Крипта ИИ» в Telegram.
+  </div>
+</div>
+</body>
+</html>
