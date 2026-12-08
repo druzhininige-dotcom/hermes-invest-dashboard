@@ -53,6 +53,18 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 .chips button{background:var(--card);color:var(--tx);border:1px solid #2a3550;border-radius:8px;padding:7px 11px;font-size:12px}
 .chips button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .box{background:var(--card);border-radius:12px;padding:12px;margin-top:10px;font-size:12.5px;line-height:1.55;color:var(--mut)}
+/* INV-041: ввод и карточки watchlist */
+.wl-add{display:flex;gap:6px;margin-bottom:8px}
+.wl-add input{flex:1;background:var(--card);border:1px solid transparent;border-radius:11px;padding:11px 12px;color:var(--tx);font-size:13.5px;outline:0}
+.wl-add input:focus{border-color:var(--acc)}
+.wl-add button{background:var(--acc);color:#fff;border:0;border-radius:11px;padding:0 14px;font-size:13px;font-weight:600;white-space:nowrap}
+.wl-bar{display:flex;gap:6px;margin-bottom:10px}
+.wl-bar button{flex:1;background:var(--card);color:var(--tx);border:1px solid transparent;border-radius:10px;padding:9px 0;font-size:12.5px}
+.wl-card{background:var(--card);border-radius:12px;padding:12px;margin-top:8px;font-size:12.5px;line-height:1.6}
+.wl-card h4{margin:0 0 6px;font-size:14px;color:var(--tx)}
+.wl-card .wl-del{float:right;background:transparent;border:0;color:#e74c3c;font-size:16px;padding:0 4px;cursor:pointer}
+.wl-ok{color:#2ecc71}.wl-bad{color:#e74c3c}.wl-mut{color:var(--mut)}
+.wl-disc{background:rgba(240,180,41,.1);border-left:3px solid #f0b429;border-radius:8px;padding:9px 11px;margin-top:8px;font-size:11.5px;color:#f0b429;line-height:1.5}
 .box b{color:var(--tx)}
 .cta{display:flex;gap:6px;margin-top:10px}
 .cta button{flex:1;border:0;border-radius:10px;padding:11px 0;font-weight:700;font-size:13px;color:#fff}
@@ -96,6 +108,19 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
   </div>
   <button class="fire" id="fire">🔥 Перспективные</button>
   <div id="promise"></div>
+
+  <!-- INV-041: свой список инструментов и анализ рентабельности (БУМАГА) -->
+  <div class="sect">Мой список · анализ рентабельности</div>
+  <div class="wl-add">
+    <input id="wl-t" placeholder="Тикер: BTC, ETH, AAPL, SBER, 1000PEPE" autocomplete="off">
+    <button id="wl-go">➕ Добавить</button>
+  </div>
+  <div class="wl-bar">
+    <button id="wl-show">📋 Мой список</button>
+    <button id="wl-exp">📤 Экспорт xlsx</button>
+  </div>
+  <div id="wl-out"></div>
+
   <div class="sect">Крипта · Bybit</div>
   <div class="list" id="crypto"></div>
   <div class="sect">Акции · Т-Инвестиции · только просмотр</div>
@@ -277,6 +302,96 @@ function openPage(имя) {
   if (имя === 'analytics') loadAnalytics();
   if (имя === 'profile') loadProfile();
 }
+
+// ───────────── INV-041: свой список инструментов (БУМАГА) ─────────────
+// Кто мы: в Telegram — id пользователя, в браузере — «гость».
+function кто() {
+  const ид = вТелеграме ? tg.initDataUnsafe?.user?.id : null;
+  return ид ? String(ид) : 'гость';
+}
+
+function вердиктКласс(в) {
+  if (!в) return 'wl-mut';
+  if (в.includes('НЕ РЕНТАБЕЛЬНО') && !в.includes('НЕДОСТАТОЧНО')) return 'wl-bad';
+  if (в.includes('РЕНТАБЕЛЬНО')) return 'wl-ok';
+  return 'wl-mut';
+}
+
+function карточка(к) {
+  if (!к.есть) {
+    return `<div class="wl-card wl-bad"><h4>${к.тикер || '?'}</h4>${к.сообщение}</div>`;
+  }
+  const e = к.expectancy_r, w = к.winrate_%, dd = к.max_dd_r;
+  return `<div class="wl-card">
+    <button class="wl-del" data-удалить="${к.тикер}" title="Убрать">🗑</button>
+    <h4>${к.тикер} <span class="wl-mut" style="font-size:11.5px">${к.источник || ''}</span></h4>
+    ${к.цена != null ? `Цена: <b>${к.цена.toLocaleString('ru-RU')}</b>` : 'Цена: —'}
+    ${к.изм != null ? ` · 24ч: <span class="${к.изм >= 0 ? 'wl-ok' : 'wl-bad'}">${к.изм >= 0 ? '+' : ''}${к.изм.toFixed(2)}%</span>` : ''}<br>
+    R:R 1:${к.rr} · сделок ${к.сделок} · свечей ${к.свечей}<br>
+    Expectancy: <b>${e != null ? e.toFixed(3) + 'R' : '—'}</b> ·
+    Winrate: <b>${w != null ? w + '%' : '—'}</b> ·
+    MaxDD: <b>${dd != null ? dd + 'R' : '—'}</b><br>
+    <span class="${вердиктКласс(к.вердикт)}"><b>${к.вердикт}</b></span>
+    ${к.причина ? `<br><span class="wl-mut" style="font-size:11px">${к.причина}</span>` : ''}
+    <div class="wl-disc">БУМАГА/ИЗУЧИТЬ · без плеча · это аналитика, не сигнал · торгуешь сам — отвечаешь сам</div>
+  </div>`;
+}
+
+async function мойСписок() {
+  $('wl-out').innerHTML = '<div class="box">Считаю анализ по 90 дням…</div>';
+  try {
+    const о = await (await fetch(`${API}/api/analysis/list?пользователь=${encodeURIComponent(кто())}`)).json();
+    if (!о.карточки || !о.карточки.length) {
+      $('wl-out').innerHTML = '<div class="box">Список пуст. Введи тикер выше — BTC, ETH, AAPL, SBER.</div>';
+      return;
+    }
+    $('wl-out').innerHTML = `<div class="sect">Инструментов: ${о.инструментов} из ${о.лимит}` +
+      (о.лучший ? ` · лучший по Expectancy: ${о.лучший}` : '') + '</div>' +
+      о.карточки.map(карточка).join('');
+    document.querySelectorAll('#wl-out [data-удалить]').forEach(б =>
+      б.onclick = () => удалитьТикер(б.dataset.удалить));
+  } catch (e) {
+    $('wl-out').innerHTML = '<div class="box">Нет связи с сервером</div>';
+  }
+}
+
+async function добавитьТикер() {
+  const т = $('wl-t').value.trim();
+  if (!т) { $('wl-t').focus(); return; }
+  const у = `${API}/api/watchlist/add?тикер=${encodeURIComponent(т)}` +
+            `&пользователь=${encodeURIComponent(кто())}`;
+  $('wl-go').disabled = true;
+  $('wl-out').innerHTML = '<div class="box">Проверяю, где торгуется…</div>';
+  try {
+    const о = await (await fetch(у)).json();
+    if (!о.ок) {
+      $('wl-out').innerHTML = `<div class="wl-card wl-bad"><h4>${о.тикер || т}</h4>` +
+        `${о.причина || 'не добавлен'}</div>`;
+      return;
+    }
+    $('wl-t').value = '';
+    await мойСписок();
+  } catch (e) {
+    $('wl-out').innerHTML = '<div class="box">Нет связи с сервером</div>';
+  }
+  $('wl-go').disabled = false;
+}
+
+async function удалитьТикер(т) {
+  await fetch(`${API}/api/watchlist/remove?тикер=${encodeURIComponent(т)}` +
+              `&пользователь=${encodeURIComponent(кто())}`);
+  мойСписок();
+}
+
+function экспортСписка() {
+  const у = `${API}/api/export.xlsx?пользователь=${encodeURIComponent(кто())}`;
+  if (tg && tg.openLink) tg.openLink(у); else window.open(у, '_blank');
+}
+
+$('wl-go').onclick = добавитьТикер;
+$('wl-t').addEventListener('keydown', е => { if (е.key === 'Enter') добавитьТикер(); });
+$('wl-show').onclick = мойСписок;
+$('wl-exp').onclick = экспортСписка;
 
 function кривая(canvas, ряд) {
   const c = $(canvas), x = c.getContext('2d');
