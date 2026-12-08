@@ -188,7 +188,7 @@ const вТелеграме = !!(tg && typeof tg.initData === 'string' && tg.init
 
 // Адрес API. На GitHub Pages страница статична, поэтому берём внешний бэкенд.
 // Параметр ?api=... позволяет подставить другой адрес без пересборки файла.
-const API_ПО_УМОЛЧАНИЮ = 'https://hermes-invest.onrender.com';
+const API_ПО_УМОЛЧАНИЮ = 'https://hermes-invest-api.onrender.com';
 const API = new URLSearchParams(location.search).get('api')
   || (location.origin.includes('github.io') ? API_ПО_УМОЛЧАНИЮ : location.origin);
 
