@@ -321,7 +321,7 @@ function карточка(к) {
   if (!к.есть) {
     return `<div class="wl-card wl-bad"><h4>${к.тикер || '?'}</h4>${к.сообщение}</div>`;
   }
-  const e = к.expectancy_r, w = к.winrate_%, dd = к.max_dd_r;
+  const e = к.expectancy_r, w = к['winrate_%'], dd = к.max_dd_r;
   return `<div class="wl-card">
     <button class="wl-del" data-удалить="${к.тикер}" title="Убрать">🗑</button>
     <h4>${к.тикер} <span class="wl-mut" style="font-size:11.5px">${к.источник || ''}</span></h4>
