@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Hermes Invest Signals</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0f1420;--card:#161d2c;--tx:#e8edf5;--mut:#8e9aaf;--acc:#2f81f7;--up:#2ecc71;--dn:#e74c3c;--warn:#f0b429}
+body.light{--bg:#f5f7fb;--card:#fff;--tx:#1b2330;--mut:#5b6b82}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:70px;transition:background .2s}
+
+/* INV-039-alt: адаптация под браузер.
+   Внутри Telegram ширину задаёт само приложение — не трогаем.
+   В обычном браузере на широком экране центрируем колонку и поднимаем
+   нижнее меню из «прилипшего» в обычную панель, чтобы не мешало прокрутке. */
+html[data-режим="браузер"] body{max-width:820px;margin:0 auto;padding:0 16px 24px;
+  border-left:1px solid rgba(255,255,255,.06);border-right:1px solid rgba(255,255,255,.06);min-height:100vh}
+html[data-режим="браузер"] .nav{max-width:820px;left:50%;transform:translateX(-50%)}
+html[data-режим="браузер"] .greet{font-size:20px}
+@media (max-width:860px){
+  html[data-режим="браузер"] body{max-width:none;padding:0 10px 20px;border:none}
+  html[data-режим="браузер"] .nav{max-width:none}
+}
+.head{display:flex;justify-content:space-between;align-items:center;padding:14px 14px 8px}
+.greet{font-size:19px;font-weight:700}
+.badge{font-size:11px;color:var(--mut);margin-top:2px}
+.pro{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:9px 13px;font-weight:700;font-size:12.5px}
+.page{display:none;padding:0 12px}
+.page.on{display:block}
+.search{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:11px;padding:10px 12px;margin-bottom:10px}
+.search input{flex:1;background:transparent;border:0;outline:0;color:var(--tx);font-size:14px}
+.search input::placeholder{color:var(--mut)}
+.sorts{display:flex;gap:6px;margin-bottom:10px}
+.sorts button{flex:1;background:var(--card);color:var(--mut);border:1px solid transparent;border-radius:9px;padding:8px 0;font-size:12px}
+.sorts button.on{background:var(--acc);color:#fff}
+.fire{width:100%;background:linear-gradient(135deg,#ff6b35,#f0b429);color:#fff;border:0;border-radius:11px;padding:11px;font-weight:700;font-size:13.5px;margin-bottom:10px}
+.list{display:flex;flex-direction:column;gap:3px}
+.row{display:grid;grid-template-columns:58px 1fr 62px 66px 54px;align-items:center;gap:6px;background:var(--card);border-radius:10px;padding:9px 11px}
+.row .sym{font-weight:700;font-size:13.5px}
+.row .price{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .vol{font-size:11px;color:var(--mut);text-align:right;white-space:nowrap}
+.row .chg{font-size:12px;text-align:right;font-weight:600}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.spark svg{display:block}
+.sect{font-size:12px;color:var(--mut);margin:12px 0 7px;font-weight:600}
+.tf{display:flex;gap:6px;margin:10px 0}
+.tf button{flex:1;background:var(--card);color:var(--mut);border:0;border-radius:8px;padding:8px 0;font-size:12.5px}
+.tf button.on{background:var(--acc);color:#fff}
+canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chips button{background:var(--card);color:var(--tx);border:1px solid #2a3550;border-radius:8px;padding:7px 11px;font-size:12px}
+.chips button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.box{background:var(--card);border-radius:12px;padding:12px;margin-top:10px;font-size:12.5px;line-height:1.55;color:var(--mut)}
+.box b{color:var(--tx)}
+.cta{display:flex;gap:6px;margin-top:10px}
+.cta button{flex:1;border:0;border-radius:10px;padding:11px 0;font-weight:700;font-size:13px;color:#fff}
+.cta .long{background:var(--up)}.cta .short{background:var(--dn)}
+.cta .next{background:var(--acc)}
+.cta2{margin-top:8px}
+.cta2 button{width:100%;background:var(--card);color:var(--tx);border:1px solid #2a3550;border-radius:10px;padding:11px 0;font-weight:600;font-size:13px}
+.loading{display:none;text-align:center;color:var(--mut);padding:14px;font-size:13px}
+.liq{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.liqrow{display:grid;grid-template-columns:44px 1fr 1fr;gap:8px;background:var(--card);border-radius:9px;padding:9px 11px;font-size:12.5px}
+.stat{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:10px}
+.stat div{background:var(--card);border-radius:10px;padding:10px 6px;text-align:center}
+.stat .n{font-size:16px;font-weight:700}
+.stat .l{font-size:10px;color:var(--mut);margin-top:2px}
+.setrow{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:11px;padding:12px;margin-bottom:7px;font-size:13px}
+.seg{display:flex;gap:4px}
+.seg button{background:#243149;color:var(--mut);border:0;border-radius:7px;padding:6px 10px;font-size:11.5px}
+.seg button.on{background:var(--acc);color:#fff}
+.tog{background:#243149;color:var(--mut);border:0;border-radius:20px;padding:7px 14px;font-size:12px;font-weight:600}
+.tog.on{background:var(--up);color:#fff}
+.nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid #243149;padding:6px 2px 8px}
+.nav button{flex:1;background:0;border:0;color:var(--mut);font-size:10.5px;padding:4px 0}
+.nav button span{display:block;font-size:17px;margin-bottom:1px}
+.nav button.on{color:var(--acc)}
+.disc{font-size:10.5px;color:var(--mut);margin:14px 0;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="head">
+  <div><div class="greet" id="greet">Привет!</div><div class="badge" id="tz">Asia/Vladivostok (UTC+10)</div></div>
+  <button class="pro" onclick="alert('Pro-подписка: скоро. Сейчас бесплатно.')">Купить Pro</button>
+</div>
+
+<!-- РЫНОК -->
+<section class="page on" id="p-market">
+  <div class="search">🔍<input id="q" placeholder="Поиск по тикеру" autocomplete="off"></div>
+  <div class="sorts">
+    <button class="on" data-sort="vol">Пара·объём</button>
+    <button data-sort="chg">24ч</button>
+    <button data-sort="price">Цена</button>
+  </div>
+  <button class="fire" id="fire">🔥 Перспективные</button>
+  <div id="promise"></div>
+  <div class="sect">Крипта · Bybit</div>
+  <div class="list" id="crypto"></div>
+  <div class="sect">Акции · Т-Инвестиции · только просмотр</div>
+  <div class="list" id="stocks"></div>
+  <div class="disc">Все сигналы БУМАГА/ИЗУЧИТЬ · без плеча · торгуешь сам — отвечаешь сам.</div>
+</section>
+
+<!-- СИГНАЛ -->
+<section class="page" id="p-signal">
+  <div class="chips" id="chips"></div>
+  <div class="tf" id="tf">
+    <button data-tf="15m">15m</button><button class="on" data-tf="1H">1h</button>
+    <button data-tf="4H">4h</button><button data-tf="1D">1D</button>
+  </div>
+  <div class="loading" id="loading">⏳ Сигнал готовится…</div>
+  <canvas id="chart" width="900" height="340"></canvas>
+  <div class="box" id="signal"></div>
+  <div class="cta">
+    <button class="long" onclick="alert('БУМАГА/ИЗУЧИТЬ: реальных ордеров нет.')">↗ Лонг</button>
+    <button class="short" onclick="alert('БУМАГА/ИЗУЧИТЬ: реальных ордеров нет.')">↘ Шорт</button>
+    <button class="next" onclick="nextSignal()">⚡ Следующий</button>
+  </div>
+  <div class="cta2"><button onclick="openExchange()">⚡ Открыть на бирже</button></div>
+</section>
+
+<!-- АНАЛИТИКА -->
+<section class="page" id="p-analytics">
+  <div class="chips" id="tf2">
+    <button data-h="12">12ч</button><button class="on" data-h="24">24ч</button>
+    <button data-h="48">48ч</button><button data-h="72">3д</button>
+    <button data-h="168">1нед</button><button data-h="336">2нед</button>
+  </div>
+  <canvas id="chart2" width="900" height="340"></canvas>
+  <div class="sect">Карта ликвидаций</div>
+  <div class="liq" id="liq"></div>
+  <div class="box">Карта ликвидаций — аналитика рынка (чужие позиции с плечом). У вас без плеча. Не сигнал.
+  Индикаторы: <b id="ind">—</b></div>
+</section>
+
+<!-- ПРОФИЛЬ -->
+<section class="page" id="p-profile">
+  <div class="box"><b id="pname">Привет!</b><br>
+    UID: <span id="puid">—</span><br>
+    Тариф: <span id="ptariff">Trial · 7 дней</span> · Баллы: <span id="ppoints">0</span><br>
+    Часовой пояс: Asia/Vladivostok (UTC+10) · <span id="ptime"></span></div>
+  <div class="setrow">Тема <button class="tog" id="themeBtn" onclick="toggleTheme()">🌙 Тёмная</button></div>
+  <div class="setrow">Язык <button class="tog on" id="langBtn" onclick="toggleLang()">RU</button></div>
+  <div class="setrow">Сигналы в чат <button class="tog on" id="sigBtn" onclick="toggleSig(this)">ВКЛ</button></div>
+  <div class="stat">
+    <div><div class="n" id="sTrades">0</div><div class="l">Сделок</div></div>
+    <div><div class="n" id="sWin">—</div><div class="l">Win rate</div></div>
+    <div><div class="n" id="sPnl">—</div><div class="l">PnL</div></div>
+    <div><div class="n" id="sInv">0</div><div class="l">INVITED</div></div>
+  </div>
+  <div class="box">Статистика виртуальная (БУМАГА-режим). Реальные сделки не ведутся.</div>
+</section>
+
+<!-- НАСТРОЙКИ -->
+<section class="page" id="p-settings">
+  <div class="setrow">Риск на сделку
+    <div class="seg"><button class="on" data-risk="1">1%</button><button data-risk="2">2%</button><button data-risk="3">3%</button></div>
+  </div>
+  <div class="setrow">Частота сигналов
+    <div class="seg"><button class="on" data-freq="часто">Часто</button><button data-freq="реже">Реже</button><button data-freq="выбр">Свои</button></div>
+  </div>
+  <div class="setrow">Биржа для перехода
+    <div class="seg"><button class="on" data-ex="bybit">Bybit</button><button data-ex="bingx">BINGX</button><button data-ex="okx">OKX</button></div>
+  </div>
+  <div class="box">Без плеча (не меняется, пока гейты закрыты). Максимум 3 позиции. Потолок риска 3%.</div>
+  <div class="box">Live-замок: реальных сигналов нет (0 &lt; 50 форвардных сделок). Всё — БУМАГА/ИЗУЧИТЬ.</div>
+</section>
+
+<nav class="nav" id="nav">
+  <button class="on" data-page="market"><span>📊</span>Рынок</button>
+  <button data-page="signal"><span>⚡</span>Сигнал</button>
+  <button data-page="analytics"><span>🔬</span>Аналитика</button>
+  <button data-page="profile"><span>👤</span>Профиль</button>
+  <button data-page="settings"><span>⚙️</span>Настройки</button>
+</nav>
+
+<script>
+const tg = window.Telegram?.WebApp;
+
+// INV-039-alt: одна страница, два входа.
+// В Telegram tg есть — берём имя и тему оттуда.
+// В браузере tg отсутствует — работаем как обычный сайт: «Привет, гость!», тёмная тема.
+const вТелеграме = !!(tg && tg.initData !== undefined);
+
+// Адрес API. На GitHub Pages страница статична, поэтому берём внешний бэкенд.
+// Параметр ?api=... позволяет подставить другой адрес без пересборки файла.
+const API_ПО_УМОЛЧАНИЮ = 'https://hermes-invest.onrender.com';
+const API = new URLSearchParams(location.search).get('api')
+  || (location.origin.includes('github.io') ? API_ПО_УМОЛЧАНИЮ : location.origin);
+
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor('#0f1420'); }
+
+// В браузере прячем всё, что имеет смысл только внутри Telegram,
+// и показываем подсказку «открой в Telegram», но не блокируем работу.
+if (!вТелеграме) {
+  document.documentElement.dataset.режим = 'браузер';
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('[data-tg-only]').forEach(э => э.style.display = 'none');
+  });
+} else {
+  document.documentElement.dataset.режим = 'телеграм';
+}
+let рынок = [], сортировка = 'vol', фильтр = '', текущая = 'BTC', tf = '1H';
+let перспективно = false, часы = 24, биржа = 'bybit';
+
+const $ = id => document.getElementById(id);
+const плавно = (ошибка) => `н/д`;
+const цена = p => p == null ? 'н/д' : p >= 100 ? p.toLocaleString('ru-RU',{maximumFractionDigits:0})
+  : p >= 1 ? p.toFixed(2) : p.toFixed(4);
+const объём = v => v == null ? '—' : v >= 1e9 ? '$'+(v/1e9).toFixed(2)+'B'
+  : v >= 1e6 ? '$'+(v/1e6).toFixed(1)+'M' : '$'+(v/1e3).toFixed(0)+'K';
+const знак = v => v == null ? 'н/д' : (v>=0?'+':'') + v.toFixed(2) + '%';
+
+function спарк(ряд) {
+  if (!ряд || ряд.length < 2) return '<svg width="54" height="20"></svg>';
+  const lo = Math.min(...ряд), hi = Math.max(...ряд), р = (hi-lo)||1;
+  const ц = ряд[ряд.length-1] >= ряд[0] ? 'var(--up)' : 'var(--dn)';
+  const т = ряд.map((v,i)=>`${i*54/(ряд.length-1)},${18-(v-lo)/р*16}`).join(' ');
+  return `<svg width="54" height="20"><polyline points="${т}" fill="none" stroke="${ц}" stroke-width="1.6"/></svg>`;
+}
+
+function строка(с) {
+  const ц = с.изм == null ? '' : (с.изм >= 0 ? 'up' : 'dn');
+  return `<div class="row" data-t="${с.тикер}"><div class="sym">${с.тикер}</div>
+    <div class="price">${цена(с.цена)}</div><div class="vol">${объём(с.объём)}</div>
+    <div class="chg ${ц}">${знак(с.изм)}</div><div class="spark">${спарк(с.ряд)}</div></div>`;
+}
+
+function рисовать() {
+  let строки = рынок.filter(с => с.тикер.toUpperCase().includes(фильтр.toUpperCase()));
+  if (перспективно === 'promise') строки = перспективно===true ? строки : строки;
+  if (сортировка === 'vol') строки.sort((а,б)=>(б.объём||0)-(а.объём||0));
+  if (сортировка === 'chg') строки.sort((а,б)=>Math.abs(б.изм||0)-Math.abs(а.изм||0));
+  if (сортировка === 'price') строки.sort((а,б)=>(б.цена||0)-(а.цена||0));
+  $('crypto').innerHTML = строки.filter(с=>с.вид==='крипта').map(строка).join('');
+  $('stocks').innerHTML = строки.filter(с=>с.вид==='акция').map(строка).join('');
+  document.querySelectorAll('.row').forEach(р => р.onclick = () => {
+    текущая = р.dataset.т; openPage('signal'); loadSignal();
+  });
+}
+
+async function грузить() {
+  try {
+    const о = await (await fetch(API+'/api/market')).json();
+    рынок = о.строки || [];
+    $('tz').textContent = о.пояс + ' · ' + о.обновлено;
+    drawCrypto();
+  } catch(e) { $('crypto').innerHTML = '<div class="box">Нет связи с сервером</div>'; }
+}
+
+function drawCrypto(){ рисовать(); }
+
+async function перспективы() {
+  перспективно = !перспективно;
+  $('fire').textContent = перспективно ? '🔥 Скрыть перспективные' : '🔥 Перспективные';
+  if (!перспективно) { $('promise').innerHTML = ''; return; }
+  $('promise').innerHTML = '<div class="box">Считаю фильтр…</div>';
+  const о = await (await fetch(API+'/api/promising')).json();
+  $('promise').innerHTML = `<div class="sect">${о.пояснение} · БУМАГА/ИЗУЧИТЬ</div>` +
+    (о.строки.length ? о.строки.map(с => строка({...с, ряд: с.ряд})).join('')
+      : '<div class="box">Сейчас никто не проходит фильтр.</div>');
+  document.querySelectorAll('#promise .row').forEach(р => р.onclick = () => {
+    текущая = р.dataset.т; openPage('signal'); loadSignal();
+  });
+}
+
+function openPage(имя) {
+  document.querySelectorAll('.page').forEach(п => п.classList.remove('on'));
+  $('p-'+имя).classList.add('on');
+  document.querySelectorAll('#nav button').forEach(б =>
+    б.classList.toggle('on', б.dataset.page === имя));
+  if (имя === 'signal') loadSignal();
+  if (имя === 'analytics') loadAnalytics();
+  if (имя === 'profile') loadProfile();
+}
+
+function кривая(canvas, ряд) {
+  const c = $(canvas), x = c.getContext('2d');
+  const w = c.width, h = c.height;
+  x.clearRect(0,0,w,h);
+  if (!ряд || ряд.length < 2) return;
+  const lo = Math.min(...ряд), hi = Math.max(...ряд), р = (hi-lo)||1;
+  const цвет = ряд[ряд.length-1] >= ряд[0] ? '#2ecc71' : '#e74c3c';
+  x.strokeStyle = 'rgba(142,154,175,.15)'; x.lineWidth = 1;
+  for (let i=1;i<5;i++){ const y=h*i/5; x.beginPath(); x.moveTo(0,y); x.lineTo(w,y); x.stroke(); }
+  x.strokeStyle = цвет; x.lineWidth = 3; x.beginPath();
+  ряд.forEach((v,i)=>{ const px=i*w/(ряд.length-1), py=h-20-((v-lo)/р*(h-40));
+    i ? x.lineTo(px,py) : x.moveTo(px,py); });
+  x.stroke();
+  x.fillStyle = 'rgba(142,154,175,.9)'; x.font = '13px system-ui';
+  x.fillText(hi.toFixed(2), 8, 20); x.fillText(lo.toFixed(2), 8, h-8);
+}
+
+async function loadSignal() {
+  $('loading').style.display = 'block';
+  $('chips').innerHTML = ['BTC','ETH','SOL','XRP','DOGE','ADA','SBER','AAPL','MSFT','NVDA','TSLA']
+    .map(т => `<button class="${т===текущая?'on':''}" onclick="выбрать('${т}')">${т}</button>`).join('');
+  const т0 = Date.now();
+  try {
+    const о = await (await fetch(`${API}/api/signal?тикер=${текущая}&tf=${tf}`)).json();
+    const с = await (await fetch(`${API}/api/candles?тикер=${текущая}&tf=${tf}`)).json();
+    кривая('chart', с.ряд);
+    $('signal').innerHTML = `<b>${о.надпись} ${о.тикер} · ${о.tf}</b><br>
+      Цена: ${цена(о.цена)} · RSI ${о.rsi ?? '—'} · тренд ${о.тренд}<br>
+      Вход ${цена(о.вход)} · SL ${цена(о.sl)} · TP ${цена(о.tp)}<br>
+      ${о.пометка}<br><span style="font-size:11px">${о.почему_live} · ${Date.now()-т0} мс</span>`;
+  } catch(e) {
+    $('signal').innerHTML = 'Нет связи с сервером';
+  }
+  $('loading').style.display = 'none';
+}
+
+function выбрать(т) { текущая = т; loadSignal(); }
+function nextSignal() {
+  const все = ['BTC','ETH','SOL','XRP','DOGE','ADA','SBER','AAPL','MSFT','NVDA','TSLA'];
+  текущая = все[(все.indexOf(текущая)+1) % все.length];
+  loadSignal();
+}
+
+async function loadAnalytics() {
+  const о = await (await fetch(`${API}/api/liqmap?тикер=${текущая}`)).json();
+  $('liq').innerHTML = о.уровни.map(у => `<div class="liqrow"><b>×${у.плечо}</b>
+    <div class="up">лонги → ${цена(у.лонг)}</div><div class="dn">шорты → ${цена(у.шорт)}</div></div>`).join('');
+  const с = await (await fetch(`${API}/api/candles?тикер=${текущая}`)).json();
+  кривая('chart2', с.ряд);
+  const сиг = await (await fetch(`${API}/api/signal?тикер=${текущая}`)).json();
+  $('ind').textContent = `RSI ${сиг.rsi ?? '—'} · тренд ${сиг.тренд} · объём и уровни — в списке`;
+}
+
+async function loadProfile() {
+  // INV-039-alt: в Telegram имя берём из tg.initDataUnsafe, в браузере — «гость».
+  const u = вТелеграме ? (tg.initDataUnsafe?.user || {}) : {};
+  const о = await (await fetch(`${API}/api/profile?id=${u.id||''}&name=${encodeURIComponent(u.first_name||'')}`)).json();
+  const имя = u.first_name || 'гость';
+  $('greet').textContent = `Привет, ${имя}!`;
+  $('pname').textContent = `Привет, ${имя}!`;
+  $('puid').textContent = u.id || 'браузер';
+  $('ptime').textContent = о.время;
+  $('sTrades').textContent = о.статистика.сделок;
+  $('sInv').textContent = о.статистика.invited;
+  $('ptariff').textContent = о.тариф;
+}
+
+function toggleTheme() {
+  document.body.classList.toggle('light');
+  const светлая = document.body.classList.contains('light');
+  $('themeBtn').textContent = светлая ? '☀️ Светлая' : '🌙 Тёмная';
+  $('themeBtn').classList.toggle('on', светлая);
+  if (tg) tg.setHeaderColor(светлая ? '#f5f7fb' : '#0f1420');
+}
+function toggleLang() {
+  const б = $('langBtn'), en = б.textContent === 'RU';
+  б.textContent = en ? 'EN' : 'RU';
+  б.classList.toggle('on', !en);
+}
+function toggleSig(б) {
+  const вкл = б.textContent === 'ВКЛ';
+  б.textContent = вкл ? 'ВЫКЛ' : 'ВКЛ';
+  б.classList.toggle('on', !вкл);
+}
+function openExchange() {
+  const addresses = {bybit:'https://www.bybit.com/trade/spot/BTCUSDT',
+    bingx:'https://bingx.com/en-us/spot/BTCUSDT', okx:'https://www.okx.com/trade-spot/btc-usdt'};
+  const адрес = addresses[биржа].replace(/BTCUSDT|btc-usdt/i, текущая.toLowerCase());
+  if (tg?.openLink) tg.openLink(адрес); else window.open(адрес, '_blank');
+}
+
+$('q').oninput = е => { фильтр = е.target.value; рисовать(); };
+$('fire').onclick = перспективы;
+document.querySelectorAll('.sorts button').forEach(б => б.onclick = () => {
+  сортировка = б.dataset.sort;
+  document.querySelectorAll('.sorts button').forEach(о => о.classList.toggle('on', о === б));
+  рисовать();
+});
+document.querySelectorAll('#tf button').forEach(б => б.onclick = () => {
+  tf = б.dataset.tf;
+  document.querySelectorAll('#tf button').forEach(о => о.classList.toggle('on', о === б));
+  loadSignal();
+});
+document.querySelectorAll('#tf2 button').forEach(б => б.onclick = () => {
+  часы = +б.dataset.h;
+  document.querySelectorAll('#tf2 button').forEach(о => о.classList.toggle('on', о === б));
+  loadAnalytics();
+});
+document.querySelectorAll('[data-risk]').forEach(б => б.onclick = () => {
+  document.querySelectorAll('[data-risk]').forEach(о => о.classList.toggle('on', о === б));
+});
+document.querySelectorAll('[data-freq]').forEach(б => б.onclick = () => {
+  document.querySelectorAll('[data-freq]').forEach(о => о.classList.toggle('on', о === б));
+});
+document.querySelectorAll('[data-ex]').forEach(б => б.onclick = () => {
+  биржа = б.dataset.ex;
+  document.querySelectorAll('[data-ex]').forEach(о => о.classList.toggle('on', о === б));
+});
+document.querySelectorAll('#nav button').forEach(б => б.onclick = () => openPage(б.dataset.page));
+
+loadProfile(); грузить();
+setInterval(() => { if ($('p-market').classList.contains('on')) грузить(); }, 60000);
+setInterval(() => { if (перспективно) перспективы(); }, 600000);
+</script>
+</body>
+</html>
