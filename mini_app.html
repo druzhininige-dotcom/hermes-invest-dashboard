@@ -90,12 +90,40 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 .nav button span{display:block;font-size:17px;margin-bottom:1px}
 .nav button.on{color:var(--acc)}
 .disc{font-size:10.5px;color:var(--mut);margin:14px 0;line-height:1.5}
+/* INV-042: ползунок риска, зоны, оферта */
+.riskwrap{background:var(--card);border-radius:12px;padding:16px 14px;margin-bottom:10px;text-align:center;border:2px solid transparent;transition:border-color .2s}
+.riskwrap.z-green{border-color:#2ecc71}
+.riskwrap.z-yellow{border-color:#f1c40f}
+.riskwrap.z-red{border-color:#e74c3c}
+.riskval{font-size:34px;font-weight:700;color:var(--tx);line-height:1.1}
+.riskcap{font-size:11.5px;color:var(--mut);margin-bottom:12px}
+#risk-slider{width:100%;-webkit-appearance:none;appearance:none;height:8px;border-radius:4px;outline:none;
+  background:linear-gradient(90deg,#2ecc71 0%,#2ecc71 7%,#f1c40f 7%,#f1c40f 31%,#e74c3c 31%,#e74c3c 100%)}
+#risk-slider::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
+  background:#fff;border:3px solid var(--acc);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+#risk-slider::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--acc);cursor:pointer}
+.riskscale{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);margin-top:6px}
+.riskwarn{font-size:11.5px;color:#f1c40f;margin-top:10px;line-height:1.45;min-height:0}
+.riskwarn.red{color:#ff7b6b}
+.riskmath-line{display:flex;justify-content:space-between;padding:2px 0}
+.riskmath-line span:last-child{color:var(--tx);font-variant-numeric:tabular-nums}
+.mc-bar{height:9px;border-radius:5px;background:#243149;overflow:hidden;margin:6px 0}
+.mc-bar i{display:block;height:100%;background:linear-gradient(90deg,#e74c3c,#f1c40f,#2ecc71)}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;padding:16px;
+  align-items:center;justify-content:center}
+.modal.on{display:flex}
+.modalbox{background:#1c2433;border-radius:14px;padding:16px;max-width:420px;width:100%;max-height:88vh;overflow:auto}
+.modalhead{font-size:15px;font-weight:700;color:#ff7b6b;margin-bottom:10px}
+.modaltext{font-size:12.5px;line-height:1.6;color:var(--tx);white-space:pre-wrap}
+.modalbtns{display:flex;gap:8px;margin-top:14px}
+.modalbtns button{flex:1;padding:11px;border:0;border-radius:9px;font-size:13px;background:#243149;color:var(--mut)}
+.modalbtns button.accept{background:#e74c3c;color:#fff;font-weight:600}
 </style>
 </head>
 <body>
 <div class="head">
   <div><div class="greet" id="greet">Привет!</div><div class="badge" id="tz">Asia/Vladivostok (UTC+10)</div></div>
-  <button class="pro" onclick="alert('Pro-подписка: скоро. Сейчас бесплатно.')">Купить Pro</button>
+  <button class="pro" onclick="document.getElementById('tariff').classList.add('on')">Тарифы (скоро)</button>
 </div>
 
 <!-- РЫНОК -->
@@ -180,18 +208,70 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 
 <!-- НАСТРОЙКИ -->
 <section class="page" id="p-settings">
-  <div class="setrow">Риск на сделку
-    <div class="seg"><button class="on" data-risk="1">1%</button><button data-risk="2">2%</button><button data-risk="3">3%</button></div>
+  <!-- INV-042 ТЕСТОВЫЙ РЕЖИМ: ползунок 1-30% + оферта. Через месяц решить: оставить или убрать. -->
+  <div class="riskwrap" id="riskwrap">
+    <div class="riskval"><span id="risk-pct">3%</span></div>
+    <div class="riskcap">Риск на сделку</div>
+    <input type="range" id="risk-slider" min="1" max="30" step="1" value="3">
+    <div class="riskscale"><span>1%</span><span>3%</span><span>10%</span><span>30%</span></div>
+    <div id="risk-warn" class="riskwarn"></div>
   </div>
+
+  <div class="setrow">Как меняется математика (депозит 1000)
+  </div>
+  <div class="box" id="risk-math"></div>
+
+  <div class="setrow">Депозит после 50 сделок (100 симуляций)
+    <div class="seg" id="risk-mc-btns">
+      <button data-mc="3" class="on">риск 3%</button><button data-mc="10">риск 10%</button><button data-mc="30">риск 30%</button>
+    </div>
+  </div>
+  <div class="box" id="risk-monte">загрузка…</div>
+
   <div class="setrow">Частота сигналов
     <div class="seg"><button class="on" data-freq="часто">Часто</button><button data-freq="реже">Реже</button><button data-freq="выбр">Свои</button></div>
   </div>
   <div class="setrow">Биржа для перехода
     <div class="seg"><button class="on" data-ex="bybit">Bybit</button><button data-ex="bingx">BINGX</button><button data-ex="okx">OKX</button></div>
   </div>
-  <div class="box">Без плеча (не меняется, пока гейты закрыты). Максимум 3 позиции. Потолок риска 3%.</div>
+  <div class="box">Рекомендация: не более 3% на сделку. Вы можете выбрать до 30%, но принимаете риски (оферта).</div>
   <div class="box">Live-замок: реальных сигналов нет (0 &lt; 50 форвардных сделок). Всё — БУМАГА/ИЗУЧИТЬ.</div>
+  <!-- INV-043: полный юридический документ, не модалка -->
+  <div class="box" id="offer-link">
+    <b>Оферта — полный текст</b><br>
+    Юридический документ на оказание информационно-аналитических услуг.
+    Клиент торгует сам и несёт ответственность сам. Бэктест не гарантия.<br>
+    <a href="oferta_hermes_invest.docx" download>Скачать оферту (.docx)</a>
+    <span style="opacity:.6"> · </span>
+    <a href="oferta_hermes_invest.md" download>Текст (.md)</a>
+  </div>
 </section>
+
+<!-- ОФЕРТА (INV-042) -->
+<div class="modal" id="offer">
+  <div class="modalbox">
+    <div class="modalhead">ВЫ ПОДТВЕРЖДАЕТЕ РИСКИ</div>
+    <div class="modaltext" id="offer-text"></div>
+    <div class="modalbtns">
+      <button id="offer-cancel">Отмена</button>
+      <button id="offer-accept" class="accept">Принимаю</button>
+    </div>
+  </div>
+</div>
+
+<!-- ТАРИФЫ (INV-042-fix-ui): платной подписки нет -->
+<div class="modal" id="tariff">
+  <div class="modalbox">
+    <div class="modalhead">ТАРИФЫ</div>
+    <div class="modaltext">
+      Платная подписка скоро будет доступна.
+      Сейчас все функции бесплатны в тестовом режиме.
+    </div>
+    <div class="modalbtns">
+      <button onclick="document.getElementById('tariff').classList.remove('on')">Закрыть</button>
+    </div>
+  </div>
+</div>
 
 <nav class="nav" id="nav">
   <button class="on" data-page="market"><span>📊</span>Рынок</button>
@@ -301,6 +381,7 @@ function openPage(имя) {
   if (имя === 'signal') loadSignal();
   if (имя === 'analytics') loadAnalytics();
   if (имя === 'profile') loadProfile();
+  if (имя === 'settings') загрузитьРиск();
 }
 
 // ───────────── INV-041: свой список инструментов (БУМАГА) ─────────────
@@ -501,9 +582,134 @@ document.querySelectorAll('#tf2 button').forEach(б => б.onclick = () => {
   document.querySelectorAll('#tf2 button').forEach(о => о.classList.toggle('on', о === б));
   loadAnalytics();
 });
-document.querySelectorAll('[data-risk]').forEach(б => б.onclick = () => {
-  document.querySelectorAll('[data-risk]').forEach(о => о.classList.toggle('on', о === б));
+// ───────────── INV-042: ползунок риска 1-30% + математика + оферта ─────────────
+// ТЕСТОВЫЙ РЕЖИМ: через месяц решить по данным счётчика — оставить или убрать.
+const РИСК_РЕКОМ = 3;
+let рискТекущий = 3;
+
+function зонаРиска(п) {
+  if (п <= 3) return {цвет: 'зелёная', класс: 'z-green', метка: '🟢'};
+  if (п <= 10) return {цвет: 'жёлтая', класс: 'z-yellow', метка: '🟡'};
+  return {цвет: 'красная', класс: 'z-red', метка: '🔴'};
+}
+
+function деньги(ч) {
+  return Number(ч).toLocaleString('ru-RU', {maximumFractionDigits: 0});
+}
+
+// Локальный расчёт — тот же, что в риск.py, чтобы ползунок не ждал сети.
+function математикаЛокально(п) {
+  const доля = п / 100, д = 1000;
+  const риск = д * доля;
+  const потеря = (1 - Math.pow(1 - доля, 5)) * 100;
+  return {
+    процент: п, депозит: д, риск_деньги: риск, стоп_деньги: -риск, цель_деньги: риск * 2,
+    стоп_проц: -п, цель_проц: п * 2, серия_потеря_проц: потеря,
+    серия_потеря_деньги: д - д * Math.pow(1 - доля, 5),
+  };
+}
+
+function отрисоватьМатематику(п) {
+  const м = математикаЛокально(п);
+  $('risk-math').innerHTML = `
+    <div class="riskmath-line"><span>Риск на сделку</span><span>${деньги(м.риск_деньги)} (${п}% от 1000)</span></div>
+    <div class="riskmath-line"><span>Стоп-лосс (R:R 1:2)</span><span>−${деньги(-м.стоп_деньги)} (−${п}%)</span></div>
+    <div class="riskmath-line"><span>Цель (R:R 1:2)</span><span>+${деньги(м.цель_деньги)} (+${п * 2}%)</span></div>
+    <div class="riskmath-line"><span>Серия из 5 убытков</span><span>−${деньги(м.серия_потеря_деньги)} (−${м.серия_потеря_проц.toFixed(1)}%)</span></div>`;
+}
+
+function отрисоватьПолзунок(п) {
+  const з = зонаРиска(п);
+  const обёртка = $('riskwrap');
+  обёртка.className = 'riskwrap ' + з.класс;
+  $('risk-pct').textContent = п + '%';
+  const пред = $('risk-warn');
+  if (п > РИСК_РЕКОМ) {
+    пред.className = 'riskwarn' + (п > 10 ? ' red' : '');
+    пред.textContent = `⚠️ Выбран риск ${п}%. Это нарушает рекомендацию риск-политики (макс ${РИСК_РЕКОМ}%). Зона: ${з.цвет}.`;
+  } else {
+    пред.className = 'riskwarn';
+    пред.textContent = '';
+  }
+  отрисоватьМатематику(п);
+}
+
+async function загрузитьМонте(п) {
+  $('risk-monte').textContent = 'считаю 100 симуляций…';
+  try {
+    const о = await (await fetch(`${API}/api/risk/monte?процент=${п}`)).json();
+    const рост = ((о.медиана_финал / о.депозит - 1) * 100);
+    const ширина = Math.max(4, Math.min(100, 50 + рост / 4));
+    $('risk-monte').innerHTML = `
+      <div class="riskmath-line"><span>Медиана через 50 сделок</span><span>${деньги(о.медиана_финал)} (${рост >= 0 ? '+' : ''}${рост.toFixed(0)}%)</span></div>
+      <div class="mc-bar"><i style="width:${ширина}%"></i></div>
+      <div class="riskmath-line"><span>Худший исход</span><span>${деньги(о.худший_финал)}</span></div>
+      <div class="riskmath-line"><span>Лучший исход</span><span>${деньги(о.лучший_финал)}</span></div>
+      <div class="riskmath-line"><span>Симуляций в минусе</span><span>${(о.доля_в_минусе * 100).toFixed(0)}%</span></div>
+      <div style="font-size:10.5px;margin-top:6px">Винрейт 50%, R:R 1:2, 100 симуляций по 50 сделок. Разброс огромный: медиана и доля в минусе честнее средней.</div>`;
+  } catch (e) {
+    $('risk-monte').textContent = 'Расчёт недоступен: ' + e.message;
+  }
+}
+
+function показатьОферту(п) {
+  fetch(`${API}/api/risk/offer?процент=${п}`).then(о => о.json()).then(о => {
+    $('offer-text').textContent = о.текст;
+    $('offer').classList.add('on');
+    $('offer').dataset.процент = п;
+  }).catch(e => alert('Оферта недоступна: ' + e.message));
+}
+
+// Сохранение риска: выше 3% без согласия → оферта, иначе запись.
+async function сохранитьРиск(п) {
+  const о = await (await fetch(`${API}/api/risk/save?процент=${п}&пользователь=${encodeURIComponent(кто())}`)).json();
+  if (о.оферта_нужна) { показатьОферту(п); return false; }
+  return true;
+}
+
+async function загрузитьРиск() {
+  try {
+    const о = await (await fetch(`${API}/api/risk/state?пользователь=${encodeURIComponent(кто())}`)).json();
+    рискТекущий = Math.round(о.процент);
+    $('risk-slider').value = рискТекущий;
+    отрисоватьПолзунок(рискТекущий);
+    загрузитьМонте(рискТекущий);
+  } catch (e) {
+    отрисоватьПолзунок(рискТекущий);
+  }
+}
+
+$('risk-slider').oninput = (е) => {
+  рискТекущий = +е.target.value;
+  отрисоватьПолзунок(рискТекущий);
+};
+$('risk-slider').onchange = async (е) => {
+  const п = +е.target.value;
+  if (п > РИСК_РЕКОМ) { сохранитьРиск(п); return; }
+  await сохранитьРиск(п);
+  загрузитьМонте(п);
+};
+$('risk-mc-btns')?.querySelectorAll('[data-mc]').forEach(б => б.onclick = () => {
+  $('risk-mc-btns').querySelectorAll('[data-mc]').forEach(о => о.classList.toggle('on', о === б));
+  загрузитьМонте(+б.dataset.mc);
 });
+$('offer-cancel').onclick = async () => {
+  await fetch(`${API}/api/risk/cancel?пользователь=${encodeURIComponent(кто())}`);
+  $('offer').classList.remove('on');
+  рискТекущий = РИСК_РЕКОМ;
+  $('risk-slider').value = рискТекущий;
+  отрисоватьПолзунок(рискТекущий);
+  загрузитьМонте(рискТекущий);
+};
+$('offer-accept').onclick = async () => {
+  const п = +$('offer').dataset.процент;
+  await fetch(`${API}/api/risk/accept?процент=${п}&пользователь=${encodeURIComponent(кто())}`);
+  $('offer').classList.remove('on');
+  рискТекущий = п;
+  отрисоватьПолзунок(п);
+  загрузитьМонте(п);
+};
+
 document.querySelectorAll('[data-freq]').forEach(б => б.onclick = () => {
   document.querySelectorAll('[data-freq]').forEach(о => о.classList.toggle('on', о === б));
 });
