@@ -102,6 +102,13 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 #risk-slider::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
   background:#fff;border:3px solid var(--acc);cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 #risk-slider::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--acc);cursor:pointer}
+.risk-save{display:block;width:100%;margin:12px 0 4px;padding:14px;border:0;border-radius:12px;
+  background:var(--acc);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.risk-save:disabled{opacity:.5;cursor:default}
+.risk-toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,18px);opacity:0;pointer-events:none;
+  padding:12px 20px;border-radius:12px;background:#16202c;color:#fff;font-size:14px;font-weight:600;
+  box-shadow:0 6px 24px rgba(0,0,0,.35);transition:opacity .2s,transform .2s;z-index:60}
+.risk-toast.on{opacity:1;transform:translate(-50%,0)}
 .riskscale{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);margin-top:6px}
 .riskwarn{font-size:11.5px;color:#f1c40f;margin-top:10px;line-height:1.45;min-height:0}
 .riskwarn.red{color:#ff7b6b}
@@ -216,6 +223,8 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
     <div class="riskscale"><span>1%</span><span>3%</span><span>10%</span><span>30%</span></div>
     <div id="risk-warn" class="riskwarn"></div>
   </div>
+  <!-- INV-042-fix-nan: явное сохранение, чтобы не зависеть от автосохранения -->
+  <button class="risk-save" id="risk-save">💾 Сохранить настройки</button>
 
   <div class="setrow">Как меняется математика (депозит 1000)
   </div>
@@ -597,8 +606,30 @@ function деньги(ч) {
   return Number(ч).toLocaleString('ru-RU', {maximumFractionDigits: 0});
 }
 
+// Риск-политика мини-аппа: значение живёт в localStorage между вкладками и
+// страницами, бэкенд — источник правды при первом заходе. NaN невозможен:
+// любое нечисловое значение откатывается к рекомендации 3%.
+const КЛЮЧ_РИСКА = 'hermes_risk_pct';
+const РИСК_ПО_УМОЛЧАНИЮ = 3;
+
+function число_или_дефолт(з) {
+  const ч = Number(з);
+  if (!Number.isFinite(ч)) return РИСК_ПО_УМОЛЧАНИЮ;
+  return Math.min(30, Math.max(1, Math.round(ч)));
+}
+
+function рискИзПамяти() {
+  try { return localStorage.getItem(КЛЮЧ_РИСКА) === null ? null : число_или_дефолт(localStorage.getItem(КЛЮЧ_РИСКА)); }
+  catch (e) { return null; }
+}
+
+function запомнитьРиск(п) {
+  try { localStorage.setItem(КЛЮЧ_РИСКА, String(число_или_дефолт(п))); } catch (e) {}
+}
+
 // Локальный расчёт — тот же, что в риск.py, чтобы ползунок не ждал сети.
 function математикаЛокально(п) {
+  п = число_или_дефолт(п);
   const доля = п / 100, д = 1000;
   const риск = д * доля;
   const потеря = (1 - Math.pow(1 - доля, 5)) * 100;
@@ -610,6 +641,7 @@ function математикаЛокально(п) {
 }
 
 function отрисоватьМатематику(п) {
+  п = число_или_дефолт(п);
   const м = математикаЛокально(п);
   $('risk-math').innerHTML = `
     <div class="riskmath-line"><span>Риск на сделку</span><span>${деньги(м.риск_деньги)} (${п}% от 1000)</span></div>
@@ -635,13 +667,21 @@ function отрисоватьПолзунок(п) {
 }
 
 async function загрузитьМонте(п) {
+  п = число_или_дефолт(п);
   $('risk-monte').textContent = 'считаю 100 симуляций…';
   try {
     const о = await (await fetch(`${API}/api/risk/monte?процент=${п}`)).json();
-    const рост = ((о.медиана_финал / о.депозит - 1) * 100);
+    // Бэкенд может ответить {ошибка, путь} (404) — считаем это отсутствием данных,
+    // а не поводом печатать «не число (NaN%)».
+    const медиана = Number(о.медиана_финал), депо = Number(о.депозит);
+    if (!Number.isFinite(медиана) || !Number.isFinite(депо) || депо === 0) {
+      $('risk-monte').textContent = 'Монте-Карло: недостаточно данных (сервис расчёта недоступен).';
+      return;
+    }
+    const рост = ((медиана / депо - 1) * 100);
     const ширина = Math.max(4, Math.min(100, 50 + рост / 4));
     $('risk-monte').innerHTML = `
-      <div class="riskmath-line"><span>Медиана через 50 сделок</span><span>${деньги(о.медиана_финал)} (${рост >= 0 ? '+' : ''}${рост.toFixed(0)}%)</span></div>
+      <div class="riskmath-line"><span>Медиана через 50 сделок</span><span>${деньги(медиана)} (${рост >= 0 ? '+' : ''}${рост.toFixed(0)}%)</span></div>
       <div class="mc-bar"><i style="width:${ширина}%"></i></div>
       <div class="riskmath-line"><span>Худший исход</span><span>${деньги(о.худший_финал)}</span></div>
       <div class="riskmath-line"><span>Лучший исход</span><span>${деньги(о.лучший_финал)}</span></div>
@@ -667,27 +707,76 @@ async function сохранитьРиск(п) {
   return true;
 }
 
+// Порядок: localStorage → бэкенд → 3%. Первое число побеждает, NaN исключён.
 async function загрузитьРиск() {
+  const изПамяти = рискИзПамяти();
+  if (изПамяти !== null) {
+    рискТекущий = изПамяти;
+    показатьРиск(рискТекущий);
+  }
   try {
     const о = await (await fetch(`${API}/api/risk/state?пользователь=${encodeURIComponent(кто())}`)).json();
-    рискТекущий = Math.round(о.процент);
-    $('risk-slider').value = рискТекущий;
-    отрисоватьПолзунок(рискТекущий);
-    загрузитьМонте(рискТекущий);
+    const сСервера = Number(о.процент);
+    // Сервер главнее памяти только при первом заходе (память пуста).
+    if (Number.isFinite(сСервера)) {
+      рискТекущий = изПамяти !== null ? изПамяти : число_или_дефолт(сСервера);
+    } else if (изПамяти === null) {
+      рискТекущий = РИСК_ПО_УМОЛЧАНИЮ;
+    }
   } catch (e) {
-    отрисоватьПолзунок(рискТекущий);
+    if (изПамяти === null) рискТекущий = РИСК_ПО_УМОЛЧАНИЮ;
+  }
+  показатьРиск(рискТекущий);
+}
+
+// Однократное отображение: ползунок + зона + математика + монте-карло.
+function показатьРиск(п) {
+  п = число_или_дефолт(п);
+  рискТекущий = п;
+  $('risk-slider').value = п;
+  отрисоватьПолзунок(п);
+  загрузитьМонте(п);
+}
+
+// Явное сохранение: пишем в память сразу, на сервер — с офертой при >3%.
+async function сохранитьТекущий() {
+  const п = число_или_дефолт($('risk-slider').value);
+  запомнитьРиск(п);
+  const кнопка = $('risk-save');
+  кнопка.disabled = true;
+  try {
+    const прошло = await сохранитьРиск(п);
+    if (прошло) показатьТост(`Сохранено: риск ${п}% на сделку`);
+  } catch (e) {
+    показатьТост('Сервер недоступен — значение сохранено на устройстве');
+  } finally {
+    кнопка.disabled = false;
   }
 }
 
+function показатьТост(текст) {
+  let т = $('risk-toast');
+  if (!т) {
+    т = document.createElement('div');
+    т.id = 'risk-toast';
+    т.className = 'risk-toast';
+    document.body.appendChild(т);
+  }
+  т.textContent = текст;
+  т.classList.add('on');
+  clearTimeout(т._таймер);
+  т._таймер = setTimeout(() => т.classList.remove('on'), 2000);
+}
+
+$('risk-save').onclick = сохранитьТекущий;
+
 $('risk-slider').oninput = (е) => {
-  рискТекущий = +е.target.value;
+  рискТекущий = число_или_дефолт(е.target.value);
   отрисоватьПолзунок(рискТекущий);
 };
-$('risk-slider').onchange = async (е) => {
-  const п = +е.target.value;
-  if (п > РИСК_РЕКОМ) { сохранитьРиск(п); return; }
-  await сохранитьРиск(п);
-  загрузитьМонте(п);
+$('risk-slider').onchange = (е) => {
+  // Только локальная память: на сервер — по кнопке «Сохранить».
+  запомнитьРиск(число_или_дефолт(е.target.value));
 };
 $('risk-mc-btns')?.querySelectorAll('[data-mc]').forEach(б => б.onclick = () => {
   $('risk-mc-btns').querySelectorAll('[data-mc]').forEach(о => о.classList.toggle('on', о === б));
