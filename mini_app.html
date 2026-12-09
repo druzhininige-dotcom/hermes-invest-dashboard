@@ -795,8 +795,10 @@ $('offer-accept').onclick = async () => {
   await fetch(`${API}/api/risk/accept?процент=${п}&пользователь=${encodeURIComponent(кто())}`);
   $('offer').classList.remove('on');
   рискТекущий = п;
+  запомнитьРиск(п);
   отрисоватьПолзунок(п);
   загрузитьМонте(п);
+  показатьТост(`Сохранено: риск ${п}% на сделку`);
 };
 
 document.querySelectorAll('[data-freq]').forEach(б => б.onclick = () => {
