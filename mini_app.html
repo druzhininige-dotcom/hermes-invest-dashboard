@@ -105,6 +105,11 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 .risk-save{display:block;width:100%;margin:12px 0 4px;padding:14px;border:0;border-radius:12px;
   background:var(--acc);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 .risk-save:disabled{opacity:.5;cursor:default}
+/* INV-048 ШАГ 4.2: баннер риска в «Рынке» */
+.riskbanner{margin:8px 0 10px;padding:10px 12px;border-radius:12px;font-size:13px;
+  line-height:1.45;border:1px solid transparent}
+.riskbanner.yellow{background:rgba(255,196,0,.14);border-color:rgba(255,196,0,.5);color:#ffd75e}
+.riskbanner.red{background:rgba(255,77,77,.16);border-color:rgba(255,77,77,.55);color:#ff8a8a}
 .risk-toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,18px);opacity:0;pointer-events:none;
   padding:12px 20px;border-radius:12px;background:#16202c;color:#fff;font-size:14px;font-weight:600;
   box-shadow:0 6px 24px rgba(0,0,0,.35);transition:opacity .2s,transform .2s;z-index:60}
@@ -149,6 +154,8 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
     <button data-sort="chg">24ч</button>
     <button data-sort="price">Цена</button>
   </div>
+  <!-- INV-048 ШАГ 4.2: баннер риска. Жёлтый 4-10%, красный 11-30%, до 3% скрыт. -->
+  <div id="risk-banner" class="riskbanner" style="display:none"></div>
   <button class="fire" id="fire">🔥 Перспективные</button>
   <div id="promise"></div>
 
@@ -239,6 +246,18 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
   </div>
   <!-- INV-042-fix-nan: явное сохранение, чтобы не зависеть от автосохранения -->
   <button class="risk-save" id="risk-save">💾 Сохранить настройки</button>
+
+  <!-- INV-048 ШАГ 3: глубина отчёта. Новичок — коротко, Профи — с файлами. -->
+  <div class="setrow">Уровень отчёта
+    <div class="seg" id="report-level">
+      <button data-level="новичок" class="on">🟢 Новичок</button>
+      <button data-level="профи">🔵 Профи</button>
+    </div>
+  </div>
+  <div class="box" id="report-level-hint">
+    <b>Новичок</b> — 2–3 предложения простыми словами и одна ключевая метрика.<br>
+    <b>Профи</b> — полный отчёт: все метрики, R:R, Expectancy, файлы docx/xlsx.
+  </div>
 
   <div class="setrow">Как меняется математика (депозит 1000)
   </div>
@@ -358,7 +377,24 @@ function строка(с) {
     <div class="chg ${ц}">${знак(с.изм)}</div><div class="spark">${спарк(с.ряд)}</div></div>`;
 }
 
+// ── INV-048 ШАГ 4.2: баннер риска в «Рынке» ──────────────────────────
+// До 3% — тишина (рекомендация). 4–10% — жёлтый. 11–30% — красный.
+function обновитьБаннерРиска() {
+  const блок = $('risk-banner');
+  if (!блок) return;
+  const п = число_или_дефолт(рискТекущий);
+  if (п <= 3) { блок.style.display = 'none'; блок.className = 'riskbanner'; блок.innerHTML = ''; return; }
+  const красный = п >= 11;
+  блок.className = 'riskbanner ' + (красный ? 'red' : 'yellow');
+  блок.style.display = 'block';
+  блок.innerHTML = (красный ? '🔴' : '🟡') + ' <b>Вы торгуете с риском ' + п + '%</b> на сделку.<br>'
+    + 'Депозит 1000 → позиция ' + Math.round(п * 10) + ' ₽-эквивалент, стоп −' + Math.round(п * 10)
+    + '. Рекомендация — до 3%. Серия из 5 убытков при ' + п + '% съест '
+    + (Math.round((1 - Math.pow(1 - п / 100, 5)) * 1000) / 10) + '% депозита.';
+}
+
 function рисовать() {
+  обновитьБаннерРиска();
   let строки = рынок.filter(с => с.тикер.toUpperCase().includes(фильтр.toUpperCase()));
   if (перспективно === 'promise') строки = перспективно===true ? строки : строки;
   if (сортировка === 'vol') строки.sort((а,б)=>(б.объём||0)-(а.объём||0));
@@ -388,9 +424,20 @@ async function перспективы() {
   if (!перспективно) { $('promise').innerHTML = ''; return; }
   $('promise').innerHTML = '<div class="box">Считаю фильтр…</div>';
   const о = await (await fetch(API+'/api/promising')).json();
-  $('promise').innerHTML = `<div class="sect">${о.пояснение} · БУМАГА/ИЗУЧИТЬ</div>` +
-    (о.строки.length ? о.строки.map(с => строка({...с, ряд: с.ряд})).join('')
-      : '<div class="box">Сейчас никто не проходит фильтр.</div>');
+  // INV-048 ШАГ 4.3: «Перспективные» перефильтровываются под выбранный риск.
+  // Высокий риск → только стабильные (умеренное движение), чтобы не кормить
+  // волатильностью; низкий риск → весь список.
+  const п = число_или_дефолт(рискТекущий);
+  let строки = о.строки || [];
+  if (п > 10) строки = строки.filter(с => Math.abs(Number(с.изм) || 0) <= 5);
+  else if (п > 3) строки = строки.filter(с => Math.abs(Number(с.изм) || 0) <= 10);
+  const зона = п > 10 ? '🔴 риск ' + п + '% — только стабильные (движение ≤5%)'
+             : п > 3 ? '🟡 риск ' + п + '% — умеренные (движение ≤10%)'
+             : '🟢 риск ' + п + '% — весь список';
+  $('promise').innerHTML = `<div class="sect">${о.пояснение} · БУМАГА/ИЗУЧИТЬ</div>`
+    + `<div class="box">${зона}</div>`
+    + (строки.length ? строки.map(с => строка({...с, ряд: с.ряд})).join('')
+      : '<div class="box">Под ваш риск сейчас никто не проходит фильтр.</div>');
   document.querySelectorAll('#promise .row').forEach(р => р.onclick = () => {
     текущая = р.dataset.т; openPage('signal'); loadSignal();
   });
@@ -404,7 +451,7 @@ function openPage(имя) {
   if (имя === 'signal') loadSignal();
   if (имя === 'analytics') loadAnalytics();
   if (имя === 'profile') loadProfile();
-  if (имя === 'settings') загрузитьРиск();
+  if (имя === 'settings') { загрузитьРиск(); загрузитьУровень(); }
 }
 
 // ───────────── INV-041: свой список инструментов (БУМАГА) ─────────────
@@ -787,6 +834,54 @@ async function сохранитьРиск(п) {
   return true;
 }
 
+// ── INV-048 ШАГ 3: уровень отчёта «Новичок / Профи» ──────────────────
+// Хранится в subscribers.json (report_level); localStorage — быстрый старт.
+function уровеньИзПамяти() {
+  try {
+    const з = localStorage.getItem('hermes_report_level');
+    return (з === 'профи' || з === 'новичок') ? з : null;
+  } catch (e) { return null; }
+}
+
+function показатьУровень(у) {
+  у = (у === 'профи') ? 'профи' : 'новичок';
+  document.querySelectorAll('#report-level button').forEach(б =>
+    б.classList.toggle('on', б.dataset.level === у));
+  const подсказка = $('report-level-hint');
+  if (подсказка) {
+    подсказка.innerHTML = у === 'профи'
+      ? '<b>Профи</b> — полный отчёт: все метрики, R:R, Expectancy, MaxDD, файлы docx/xlsx.'
+      : '<b>Новичок</b> — 2–3 предложения простыми словами и одна ключевая метрика.';
+  }
+}
+
+async function загрузитьУровень() {
+  const память = уровеньИзПамяти();
+  if (память) показатьУровень(память);
+  try {
+    const о = await (await fetch(`${API}/api/report/level?пользователь=${encodeURIComponent(кто())}`,
+                                 { cache: 'no-store' })).json();
+    if (о && (о.уровень === 'профи' || о.уровень === 'новичок')) {
+      показатьУровень(о.уровень);
+      try { localStorage.setItem('hermes_report_level', о.уровень); } catch (e) {}
+    }
+  } catch (e) { /* сеть недоступна — остаётся память */ }
+}
+
+async function выбратьУровень(у) {
+  показатьУровень(у);
+  try { localStorage.setItem('hermes_report_level', у); } catch (e) {}
+  try {
+    // Сервер мини-аппа принимает только GET — сохраняем параметрами в query.
+    await fetch(`${API}/api/report/level?уровень=${encodeURIComponent(у)}` +
+                `&пользователь=${encodeURIComponent(кто())}`, { cache: 'no-store' });
+  } catch (e) { /* сохранится при следующем заходе */ }
+}
+
+document.querySelectorAll('#report-level button').forEach(б => {
+  б.onclick = () => выбратьУровень(б.dataset.level);
+});
+
 // Порядок: localStorage → бэкенд → 3%. Первое число побеждает, NaN исключён.
 async function загрузитьРиск() {
   const изПамяти = рискИзПамяти();
@@ -816,6 +911,7 @@ function показатьРиск(п) {
   $('risk-slider').value = п;
   отрисоватьПолзунок(п);
   загрузитьМонте(п);
+  обновитьБаннерРиска();  // INV-048: баннер в «Рынке» живёт от того же риска
 }
 
 // Явное сохранение: пишем в память сразу, на сервер — с офертой при >3%.
@@ -890,7 +986,9 @@ document.querySelectorAll('[data-ex]').forEach(б => б.onclick = () => {
 });
 document.querySelectorAll('#nav button').forEach(б => б.onclick = () => openPage(б.dataset.page));
 
-loadProfile(); грузить();
+// INV-048: риск грузим сразу — от него зависят баннер в «Рынке»,
+// «Перспективные» и блок позиции в сигнале.
+loadProfile(); загрузитьРиск(); грузить();
 setInterval(() => { if ($('p-market').classList.contains('on')) грузить(); }, 60000);
 setInterval(() => { if (перспективно) перспективы(); }, 600000);
 </script>
