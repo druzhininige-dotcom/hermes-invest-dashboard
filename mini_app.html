@@ -618,7 +618,30 @@ async function loadSignal() {
       fetch(`${API}/api/signal?тикер=${текущая}&tf=${tf}&_=${сброс}`, {cache: 'no-store'}).then(r => r.json()),
       fetch(`${API}/api/candles?тикер=${текущая}&tf=${tf}&_=${сброс}`, {cache: 'no-store'}).then(r => r.json()),
     ]);
-    if (с.ряд && с.ряд.length) кривая('chart', с.ряд);
+    // INV-048: пустой ряд (акции) раньше оставлял на экране прошлый график —
+    // под SBER висели цены BTC. Теперь честно гасим.
+    if (с.ряд && с.ряд.length) {
+      кривая('chart', с.ряд);
+      const холст = $('chart');
+      const старая = холст && холст.parentElement
+        && холст.parentElement.querySelector('.chart-empty');
+      if (старая) старая.remove();
+    } else {
+      кривая('chart', []);
+      const холст = $('chart');
+      if (холст && холст.parentElement) {
+        let з = холст.parentElement.querySelector('.chart-empty');
+        if (!з) {
+          з = document.createElement('div');
+          з.className = 'chart-empty';
+          з.style.cssText = 'padding:24px 12px;text-align:center;opacity:.65;font-size:13px';
+          холст.parentElement.appendChild(з);
+        }
+        з.textContent = о.акция
+          ? 'График доступен только для крипты — по акциям показываем цену Т-Инвестиций.'
+          : 'Свечей за этот таймфрейм нет — попробуйте 1h.';
+      }
+    }
 
     if (о.акция) {
       $('signal').innerHTML = отрисоватьАкцию(о);
