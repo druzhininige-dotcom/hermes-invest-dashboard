@@ -109,6 +109,14 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
   padding:12px 20px;border-radius:12px;background:#16202c;color:#fff;font-size:14px;font-weight:600;
   box-shadow:0 6px 24px rgba(0,0,0,.35);transition:opacity .2s,transform .2s;z-index:60}
 .risk-toast.on{opacity:1;transform:translate(-50%,0)}
+.riskpos{margin-top:10px}
+.riskpos .rprow{display:flex;justify-content:space-between;padding:5px 0;font-size:13px;
+  border-bottom:1px solid #1d2a3d}
+.riskpos .rprow:last-child{border-bottom:0}
+.riskpos .rprow b{color:var(--acc)}
+.riskpos .rplose b{color:#ff7b6b}
+.riskpos .rpgain b{color:#4ade80}
+.btn-stage4{opacity:.45;cursor:not-allowed}
 .riskscale{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);margin-top:6px}
 .riskwarn{font-size:11.5px;color:#f1c40f;margin-top:10px;line-height:1.45;min-height:0}
 .riskwarn.red{color:#ff7b6b}
@@ -173,12 +181,18 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
   <div class="loading" id="loading">⏳ Сигнал готовится…</div>
   <canvas id="chart" width="900" height="340"></canvas>
   <div class="box" id="signal"></div>
+  <!-- INV-047: размер позиции под выбранный риск -->
+  <div class="box riskpos" id="riskpos"></div>
   <div class="cta">
-    <button class="long" onclick="alert('БУМАГА/ИЗУЧИТЬ: реальных ордеров нет.')">↗ Лонг</button>
-    <button class="short" onclick="alert('БУМАГА/ИЗУЧИТЬ: реальных ордеров нет.')">↘ Шорт</button>
+    <button class="long" onclick="alert('БУМАГА/ИЗУЧИТЬ: реальных ордеров нет.'); return false;">↗ Лонг</button>
+    <button class="short" onclick="alert('БУМАГА/ИЗУЧИТЬ: реальных ордеров нет.'); return false;">↘ Шорт</button>
     <button class="next" onclick="nextSignal()">⚡ Следующий</button>
   </div>
-  <div class="cta2"><button onclick="openExchange()">⚡ Открыть на бирже</button></div>
+  <!-- INV-047 ШАГ 4: биржа закрыта до Этапа 4 (testnet) -->
+  <div class="cta2"><button class="btn-stage4" id="open-exchange" disabled>🔒 Открыть на бирже</button></div>
+  <div class="setrow" style="font-size:11px;color:var(--mut);margin-top:-6px">
+    Доступно после Этапа 4 (testnet). Сейчас все сигналы — БУМАГА/ИЗУЧИТЬ.
+  </div>
 </section>
 
 <!-- АНАЛИТИКА -->
@@ -500,21 +514,80 @@ function кривая(canvas, ряд) {
   x.fillText(hi.toFixed(2), 8, 20); x.fillText(lo.toFixed(2), 8, h-8);
 }
 
+// INV-047 ШАГ 1: блок «Под ваш риск X%» — размер позиции от текущего риска.
+function отрисоватьПозицию(о) {
+  const блок = $('riskpos');
+  if (!блок) return;
+  if (!о || !о.сигнал_есть || !Number.isFinite(Number(о.вход)) || !Number(о.вход)) {
+    блок.innerHTML = '';
+    блок.style.display = 'none';
+    return;
+  }
+  блок.style.display = 'block';
+  const п = число_или_дефолт(рискИзПамяти() ?? рискТекущий);
+  const риск = ДЕПОЗИТ * п / 100;
+  // INV-047 ТЗ 1.2: R:R фиксированный 1:2 на уровне расчёта денег.
+  // Цены SL/TP из сигнала показываем рядом, но прибыль считаем по 1:2 —
+  // иначе размер цели «плывёт» от округления цены и расходится с ТЗ.
+  const RR = 2;
+  const прибыль = риск * RR;
+  // Ключи в ответе API латиницей: sl / tp (вход — кириллицей).
+  const сл = Number(о.sl), тп = Number(о.tp);
+  const стопЦена = Number.isFinite(сл) ? цена(сл) : '—';
+  const цельЦена = Number.isFinite(тп) ? цена(тп) : '—';
+  блок.innerHTML = `
+    <div class="setrow" style="margin:0 0 6px">Под ваш риск ${п}% (депозит ${ДЕПОЗИТ.toLocaleString('ru-RU')})</div>
+    <div class="rprow"><span>Размер позиции</span><b>$${риск.toLocaleString('ru-RU', {maximumFractionDigits:2})}</b></div>
+    <div class="rprow rplose"><span>Стоп-лосс (цена ${стопЦена})</span><b>−$${риск.toLocaleString('ru-RU', {maximumFractionDigits:2})}</b></div>
+    <div class="rprow rpgain"><span>Тейк-профит (цена ${цельЦена})</span><b>+$${прибыль.toLocaleString('ru-RU', {maximumFractionDigits:2})}</b></div>
+    <div class="rprow"><span>R:R</span><b>1:${RR}</b></div>
+    <div style="font-size:11px;color:var(--mut);margin-top:6px">
+      Риск ${п}% от ${ДЕПОЗИТ.toLocaleString('ru-RU')} = $${риск.toLocaleString('ru-RU')}.
+      Меняется в Настройках. ${п > РИСК_РЕКОМ ? 'Выше рекомендации 3%.' : 'В пределах рекомендации.'}
+    </div>`;
+}
+
+// INV-047 ШАГ 3: карточка акции — цена есть, сигнала нет, объясняем почему.
+function отрисоватьАкцию(о) {
+  const ц = Number.isFinite(Number(о.цена)) && Number(о.цена) ? цена(о.цена) : 'нет данных';
+  return `<b>📊 ${о.тикер} · Т-Инвестиции · ${о.tf}</b><br>
+    Цена: ${ц}<br><br>
+    ⚠️ Сигнал доступен только для крипты (Bybit/Binance).<br>
+    Для акций — только просмотр цены и аналитика.<br><br>
+    ${о.пометка}<br><span style="font-size:11px">${о.tf} · данные Т-Инвестиций, только просмотр</span>`;
+}
+
 async function loadSignal() {
   $('loading').style.display = 'block';
   $('chips').innerHTML = ['BTC','ETH','SOL','XRP','DOGE','ADA','SBER','AAPL','MSFT','NVDA','TSLA']
     .map(т => `<button class="${т===текущая?'on':''}" onclick="выбрать('${т}')">${т}</button>`).join('');
   const т0 = Date.now();
+  // INV-047: cache:'no-store' + метка времени. Без этого браузер отдаёт
+  // закэшированный старый ответ (SL/TP «н/д») и смена таймфрейма не видна.
+  const сброс = Date.now();
   try {
-    const о = await (await fetch(`${API}/api/signal?тикер=${текущая}&tf=${tf}`)).json();
-    const с = await (await fetch(`${API}/api/candles?тикер=${текущая}&tf=${tf}`)).json();
-    кривая('chart', с.ряд);
-    $('signal').innerHTML = `<b>${о.надпись} ${о.тикер} · ${о.tf}</b><br>
-      Цена: ${цена(о.цена)} · RSI ${о.rsi ?? '—'} · тренд ${о.тренд}<br>
-      Вход ${цена(о.вход)} · SL ${цена(о.sl)} · TP ${цена(о.tp)}<br>
-      ${о.пометка}<br><span style="font-size:11px">${о.почему_live} · ${Date.now()-т0} мс</span>`;
+    const [о, с] = await Promise.all([
+      fetch(`${API}/api/signal?тикер=${текущая}&tf=${tf}&_=${сброс}`, {cache: 'no-store'}).then(r => r.json()),
+      fetch(`${API}/api/candles?тикер=${текущая}&tf=${tf}&_=${сброс}`, {cache: 'no-store'}).then(r => r.json()),
+    ]);
+    if (с.ряд && с.ряд.length) кривая('chart', с.ряд);
+
+    if (о.акция) {
+      $('signal').innerHTML = отрисоватьАкцию(о);
+    } else if (!о.сигнал_есть) {
+      // Нет данных под этот таймфрейм — честно предлагаем другой.
+      $('signal').innerHTML = `<b>${о.тикер} · ${о.tf}</b><br>
+        ${о.ошибка || 'Недостаточно данных'}${о.почему_live ? '<br><span style="font-size:11px">' + о.почему_live + '</span>' : ''}`;
+    } else {
+      $('signal').innerHTML = `<b>${о.надпись} ${о.тикер} · ${о.tf}</b><br>
+        Цена: ${цена(о.цена)} · RSI ${о.rsi ?? '—'} · тренд ${о.тренд}<br>
+        Вход ${цена(о.вход)} · SL ${цена(о.sl)} · TP ${цена(о.tp)}<br>
+        ${о.пометка}<br><span style="font-size:11px">${о.почему_live} · ${Date.now()-т0} мс</span>`;
+    }
+    отрисоватьПозицию(о);
   } catch(e) {
     $('signal').innerHTML = 'Нет связи с сервером';
+    отрисоватьПозицию(null);
   }
   $('loading').style.display = 'none';
 }
@@ -574,6 +647,11 @@ function openExchange() {
   if (tg?.openLink) tg.openLink(адрес); else window.open(адрес, '_blank');
 }
 
+$('open-exchange').onclick = () => {
+  // Кнопка disabled, но в Telegram WebApp отключённые кнопки иногда всё равно ловят тап.
+  alert('Доступно после Этапа 4 (testnet).\nСейчас все сигналы — в режиме БУМАГА/ИЗУЧИТЬ.\nРеальных ордеров нет.');
+};
+
 $('q').oninput = е => { фильтр = е.target.value; рисовать(); };
 $('fire').onclick = перспективы;
 document.querySelectorAll('.sorts button').forEach(б => б.onclick = () => {
@@ -594,6 +672,8 @@ document.querySelectorAll('#tf2 button').forEach(б => б.onclick = () => {
 // ───────────── INV-042: ползунок риска 1-30% + математика + оферта ─────────────
 // ТЕСТОВЫЙ РЕЖИМ: через месяц решить по данным счётчика — оставить или убрать.
 const РИСК_РЕКОМ = 3;
+// INV-047: депозит для расчёта размера позиции. Тот же, что в блоке математики.
+const ДЕПОЗИТ = 1000;
 let рискТекущий = 3;
 
 function зонаРиска(п) {
