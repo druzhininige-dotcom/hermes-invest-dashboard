@@ -403,7 +403,7 @@ function рисовать() {
   $('crypto').innerHTML = строки.filter(с=>с.вид==='крипта').map(строка).join('');
   $('stocks').innerHTML = строки.filter(с=>с.вид==='акция').map(строка).join('');
   document.querySelectorAll('.row').forEach(р => р.onclick = () => {
-    текущая = р.dataset.т; openPage('signal'); loadSignal();
+    текущая = р.dataset.t; openPage('signal'); loadSignal();
   });
 }
 
@@ -439,7 +439,7 @@ async function перспективы() {
     + (строки.length ? строки.map(с => строка({...с, ряд: с.ряд})).join('')
       : '<div class="box">Под ваш риск сейчас никто не проходит фильтр.</div>');
   document.querySelectorAll('#promise .row').forEach(р => р.onclick = () => {
-    текущая = р.dataset.т; openPage('signal'); loadSignal();
+    текущая = р.dataset.t; openPage('signal'); loadSignal();
   });
 }
 
