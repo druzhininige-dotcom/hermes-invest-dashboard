@@ -273,6 +273,17 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
   Индикаторы: <b id="ind">—</b></div>
 </section>
 
+<!-- INV-053 ШАГ 7.4: СТАТИСТИКА СИГНАЛОВ -->
+<section class="page" id="p-stats">
+  <div class="box" id="stats-box">Загружаю статистику…</div>
+  <div class="sect">Win rate по уровням риска</div>
+  <div class="box" id="stats-risk">Загружаю тест рисков…</div>
+  <div class="sect">Последние сигналы</div>
+  <div class="box" id="stats-history">—</div>
+  <div class="box">Статистика считана по закрытым сигналам сопровождения. Бумага, без плеча.
+  Реальные деньги — только после гейтов Этапа 4.</div>
+</section>
+
 <!-- ПРОФИЛЬ -->
 <section class="page" id="p-profile">
   <div class="box"><b id="pname">Привет!</b><br>
@@ -390,6 +401,7 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
   <button data-page="signal"><span>⚡</span>Сигнал</button>
   <button data-page="analytics"><span>🔬</span>Аналитика</button>
   <button data-page="profile"><span>👤</span>Профиль</button>
+  <button data-page="stats"><span>📈</span>Статистика</button>
   <button data-page="settings"><span>⚙️</span>Настройки</button>
 </nav>
 
@@ -554,6 +566,81 @@ async function пересчитатьПерспективные() {
   });
 }
 
+// ───────── INV-053: вкладка «Статистика» (винрейт, история, тест рисков) ─────────
+async function loadStats() {
+  try {
+    const ст = await (await fetch(API + '/api/stats')).json();
+    const с = ст.статистика || {};
+    if (!с.всего) {
+      $('stats-box').innerHTML = '<b>Статистики пока нет.</b><br>' +
+        'Ни один сигнал ещё не закрыт — показывать нечего, и выдумывать я не буду.';
+    } else {
+      // сервер отдаёт лучшая/худшая объектом сигнала, win_rate — уже процентом
+      const рез = с => с === null || с === undefined ? '—'
+                      : (с > 0 ? '+' : '') + с + 'R';
+      const луч = с.лучшая && с.лучшая.result_R != null
+                ? рез(с.лучшая.result_R) + ' (' + с.лучшая.ticker + ') ' : '—';
+      const худ = с.худшая && с.худшая.result_R != null
+                ? рез(с.худшая.result_R) + ' (' + с.худшая.ticker + ') ' : '—';
+      $('stats-box').innerHTML =
+        '<b>Всего сигналов: ' + с.всего + '</b> (выиграно ' + с.выиграно +
+        ', проиграно ' + с.проиграно + ', истекло ' + с.истекло + ')<br>' +
+        'Win rate: <b>' + (с.win_rate ?? '—') + '%</b> · средний R: <b>' +
+        (с.средний_R ?? '—') + 'R</b><br>' +
+        'Лучшая: ' + луч + '· худшая: ' + худ + '<br>' +
+        'Серия побед / поражений: ' + с.серия_побед + ' / ' + с.серия_поражений;
+    }
+  } catch (е) {
+    $('stats-box').textContent = 'Статистика недоступна: ' + е.message;
+  }
+
+  try {
+    const р = await (await fetch(API + '/api/risk_test')).json();
+    if (!р.есть || !(р.результаты || []).length) {
+      $('stats-risk').textContent = р.текст || 'Тест рисков не прогонялся.';
+    } else {
+      let т = '<table style="width:100%;font-size:11px;border-collapse:collapse">' +
+        '<tr><th align=left>Риск</th><th>Win</th><th>Ср.R</th><th>Просадка</th><th>Итог</th></tr>';
+      const макс = Math.max(...р.результаты.map(х => х.итог));
+      for (const х of р.результаты) {
+        // полоска win rate: 100% = 70 пунктов, цвет по порогам 45/55
+        const ш = Math.min(100, х.win_rate / 70 * 100);
+        const цв = х.win_rate >= 55 ? '#3ddc84' : (х.win_rate >= 45 ? '#ffb020' : '#ff5a5a');
+        т += '<tr><td>' + х.риск + '%</td>' +
+          '<td align=center style="color:' + цв + '"><div style="background:' + цв +
+          ';height:5px;width:' + ш + '%;border-radius:3px"></div>' + х.win_rate + '%</td>' +
+          '<td align=center>' + х.средний_R + '</td>' +
+          '<td align=center style="color:' + (х.просадка > 20 ? '#ff5a5a' : '#8fa3bf') + '">' +
+          х.просадка + '%</td>' +
+          '<td align=right>' + (х.итог >= макс ? '<b>$' + х.итог + '</b>' : '$' + х.итог) + '</td></tr>';
+      }
+      т += '</table><div style="margin-top:6px;font-size:10.5px;color:#8fa3bf">' +
+        (р.сделок_всего || 0) + ' сделок за ' + (р.дней || '?') + ' дней. ' +
+        (р.оптимум ? 'Оптимум по заданию: риск ' + р.оптимум + '%.'
+                   : 'Win rate 60–70% с просадкой &lt;20% не достигнут ни на одном риске.') +
+        '</div>';
+      $('stats-risk').innerHTML = т;
+    }
+  } catch (е) {
+    $('stats-risk').textContent = 'Тест рисков недоступен: ' + е.message;
+  }
+
+  try {
+    const и = await (await fetch(API + '/api/history')).json();
+    const сп = и.сигналы || [];
+    $('stats-history').innerHTML = сп.length
+      ? сп.map(с => {
+          const зн = с.status === 'won' ? '✅' : (с.status === 'lost' ? '❌' : '⏰');
+          const р = с.result_R === null || с.result_R === undefined ? '—' :
+                    (с.result_R > 0 ? '+' : '') + с.result_R + 'R';
+          return зн + ' ' + с.ticker + ' ' + с.direction + ' — ' + р;
+        }).join('<br>')
+      : 'Закрытых сигналов пока нет.';
+  } catch (е) {
+    $('stats-history').textContent = 'История недоступна: ' + е.message;
+  }
+}
+
 function openPage(имя) {
   document.querySelectorAll('.page').forEach(п => п.classList.remove('on'));
   $('p-'+имя).classList.add('on');
@@ -561,6 +648,7 @@ function openPage(имя) {
     б.classList.toggle('on', б.dataset.page === имя));
   if (имя === 'signal') loadSignal();
   if (имя === 'analytics') loadAnalytics();
+  if (имя === 'stats') loadStats();
   if (имя === 'profile') loadProfile();
   if (имя === 'settings') { загрузитьРиск(); загрузитьУровень(); }
   if (имя === 'market') {

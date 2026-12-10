@@ -1,0 +1,150 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""cron_follow_up.py — INV-053 ШАГ 2: проверка активных сигналов TP/SL/24ч.
+
+Запуск по расписанию каждые 15 минут (systemd timer `hermes-signals-track`):
+    python -X utf8 cron_follow_up.py
+
+Что делает:
+1. берёт цены по тикерам из active_signals.json (крипта — биржи, акции — Т-Инвестиции);
+2. закрывает дошедшие до TP/SL и истёкшие по 24 часам;
+3. пишет уведомление человеку, который взял сигнал;
+4. по lost/expired собирает разбор ошибки (ШАГ 4).
+
+Без активных сигналов выходит сразу — cron не должен тратить сеть зря.
+Ничего не печатает с секретами: только тикеры, статусы и счётчики.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import sys
+from pathlib import Path
+
+КОРЕНЬ = Path(__file__).resolve().parent
+sys.path.insert(0, str(КОРЕНЬ))
+
+import follow_up as С  # noqa: E402
+
+ЖУРНАЛ = КОРЕНЬ / "журнал"
+ЛОГ = ЖУРНАЛ / "cron_follow_up.log"
+
+
+def цена_тикера(тикер: str) -> float | None:
+    """Цена по тикеру: крипта — через биржи, акции — через Т-Инвестиции."""
+    если_крипта = f"{тикер}USDT"
+    try:
+        import биржи
+        т = биржи.тикер_24ч(если_крипта)
+        цена = (т or {}).get("цена") or (т or {}).get("last")
+        if цена:
+            return float(цена)
+    except Exception as е:  # noqa: BLE001 — биржа недоступна, пробуем акции
+        отметить_лог(f"биржа {тикер}: {type(е).__name__}")
+    try:
+        import тинькофф
+        к = тинькофф.котировка(тикер)
+        if (к or {}).get("цена"):
+            return float(к["цена"])
+    except Exception as е:  # noqa: BLE001
+        отметить_лог(f"тикер {тикер}: {type(е).__name__}")
+    return None
+
+
+def отметить_лог(строка: str) -> None:
+    from datetime import datetime, timezone
+    ЖУРНАЛ.mkdir(parents=True, exist_ok=True)
+    отметка = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with ЛОГ.open("a", encoding="utf-8") as ф:
+        ф.write(f"{отметка} {строка}\n")
+
+
+def контекст_сигнала(тикер: str) -> dict:
+    """Индикаторы для разбора ошибки: RSI сейчас и тренд (ШАГ 4.1).
+
+    Сеть может не ответить — тогда пустой словарь, и разбор честно скажет
+    «данных нет», а не выдумает причину.
+    """
+    try:
+        import аналитика
+        символ = f"{тикер}USDT" if not тикер.isalpha() or тикер.isupper() else тикер
+        с = аналитика.сводка(символ=символ, с_акциями=False)
+        та = с.get("п2_ta") or {}
+        вола = с.get("п6_волатильность") or {}
+        return {
+            "rsi_после": та.get("rsi14"),
+            "объём_к_медиане": вола.get("объём_последний_к_медиане"),
+            "тренд": (с.get("п4_multitf") or {}).get("вывод"),
+        }
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def отправить(кому: int | str, текст: str) -> None:
+    """Отправить сообщение владельцу сигнала через того же бота."""
+    try:
+        from aiogram import Bot
+        from бот_сигналов import токен
+    except Exception as е:  # noqa: BLE001
+        отметить_лог(f"бот недоступен: {type(е).__name__}")
+        return
+
+    async def _шлём() -> None:
+        бот = Bot(token=токен())
+        try:
+            await бот.send_message(int(кому), текст)
+        except Exception as е:  # noqa: BLE001
+            отметить_лог(f"send {кому}: {type(е).__name__} {str(е)[:80]}")
+        finally:
+            await бот.session.close()
+
+    asyncio.run(_шлём())
+
+
+def прогон() -> dict:
+    актив = С.активные()
+    if not актив:
+        отметить_лог("нет активных сигналов — выход")
+        return {"проверено": 0, "закрыто": 0, "события": []}
+
+    тикеры = sorted({с["ticker"] for с in актив})
+    цены = {т: цена_тикера(т) for т in тикеры}
+    нет_цены = [т for т, ц in цены.items() if ц is None]
+    if нет_цены:
+        отметить_лог(f"нет цены: {', '.join(нет_цены)}")
+
+    события = С.проверить({т: ц for т, ц in цены.items() if ц is not None})
+    закрытые = []
+
+    for соб in события:
+        if соб["статус"] == "active" or not соб["текст"]:
+            continue
+        сигнал = соб["сигнал"]
+        текст = соб["текст"]
+        # ШАГ 4: разбор для lost/expired — сразу в том же проходе
+        if соб["статус"] in ("lost", "expired"):
+            # контекст момента сигнала уже сохранён — доливаем только «что стало»
+            контекст = dict(сигнал.get("контекст") or {})
+            for ключ, знач in контекст_сигнала(сигнал["ticker"]).items():
+                if знач is not None:
+                    контекст.setdefault(ключ, знач)
+            р = С.разбор_ошибки(сигнал, контекст)
+            текст = f"{текст}\n\n{С.текст_разбора(р)}"
+        отправить(сигнал["telegram_id"], текст)
+        закрытые.append({"signal_id": сигнал["signal_id"], "status": соб["статус"],
+                         "result_R": сигнал["result_R"]})
+        отметить_лог(f"{сигнал['ticker']} {соб['статус']} {сигнал['result_R']:+}R")
+
+    итог = {"проверено": len(события), "закрыто": len(закрытые), "события": закрытые}
+    отметить_лог(f"итог: проверено {итог['проверено']}, закрыто {итог['закрыто']}")
+    return итог
+
+
+def main() -> int:
+    итог = прогон()
+    print(json.dumps(итог, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -566,6 +566,20 @@ def сборка_диспетчера():
 
     дп = Dispatcher()
 
+    # INV-053: follow_up сигналов — отдельный модуль (команды + callback)
+    import signal_bot_cmds
+    import asyncio
+
+    async def _отправка(чат: int, текст: str, клавиатура=None) -> None:
+        from aiogram import Bot
+        бот = Bot(token=токен())
+        try:
+            await бот.send_message(чат, текст, reply_markup=клавиатура)
+        finally:
+            await бот.session.close()
+
+    _сигнал_дня = signal_bot_cmds.зарегистрировать(дп, _отправка)
+
     @дп.message(Command("start"))
     async def start(м: Message):
         подписчики.новый_пользователь(м.from_user.id)
@@ -617,7 +631,10 @@ def сборка_диспетчера():
 
     @дп.message(F.text == "⚡ Сигнал")
     async def кнопка_сигнал(м: Message):
-        await команда_next(м)
+        # INV-053: случайный тикер из топ-10 (ШАГ 5.1). Если по топ-10 пусто —
+        # откат на прежний обход монет пользователя.
+        if not await _сигнал_дня(м.chat.id):
+            await команда_next(м)
 
     @дп.message(F.text == "👤 ЛК")
     async def кнопка_лк(м: Message):
