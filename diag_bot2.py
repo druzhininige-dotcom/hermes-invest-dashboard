@@ -1,0 +1,101 @@
+"""diag_bot2.py — почему бот не отвечает на /stats. Запуск из VNC, только чтение.
+
+    curl -s https://druzhininige-dotcom.github.io/hermes-invest-dashboard/diag_bot2.py -o /tmp/d2.py && python3 -X utf8 /tmp/d2.py
+
+Прошлый диагностик ошибался в разборе фильтров. Здесь вместо угадывания
+вызываются НАСТОЯЩИЕ обработчики с поддельным сообщением: если функция
+не падает — команда работает; если падает — печатается traceback.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+АПП = Path("/opt/hermes/app")
+ВЕНВ = "/opt/hermes/venv/bin/python"
+ПРОБЫ = ("stats", "risk_test", "history", "signal")
+ПРОВЕРКИ: list[tuple[str, bool]] = []
+
+
+def ок(метка: str, значение: bool, деталь: str = "") -> None:
+    ПРОВЕРКИ.append((метка, значение))
+    print(f"  {'ОК ' if значение else 'НЕТ'} {метка}{(' — ' + деталь) if деталь else ''}")
+
+
+print("=== 1. кто держит long polling ===")
+р = subprocess.run(["bash", "-c", "ps aux | grep -c '[b]ot_signals.py'"], capture_output=True, text=True, timeout=60)
+procs = int(р.stdout.strip() or 0)
+ок("работает ровно один процесс бота", procs == 1, f"найдено {procs}")
+р = subprocess.run(["bash", "-c", "ps aux | grep '[b]ot_signals.py' | awk '{print $2, $6/1024 \"МБ\", $11, $12}'"],
+                   capture_output=True, text=True, timeout=60)
+print("     " + (р.stdout.strip().replace("\n", "\n     ") or "процесс не найден"))
+
+print("\n=== 2. вызов настоящих обработчиков ===")
+код = r'''
+import asyncio, os, sys, traceback
+sys.path.insert(0, "/opt/hermes/app")
+os.chdir("/opt/hermes/app")
+
+отправлено = []
+
+class Чат:
+    id = 522298953
+class Отправитель:
+    chat = Чат()
+    from_user = type("U", (), {"id": 522298953, "first_name": "Арт", "username": "art"})()
+    text = ""
+    async def answer(self, text, reply_markup=None):
+        отправлено.append(str(text)[:120])
+        return type("M", (), {"message_id": 1})()
+
+import bot_signals
+дп = bot_signals.сборка_диспетчера()
+
+ловцы = []
+for н in дп.message.handlers:
+    for ф in н.filters:
+        for поле in ("commands", "command"):
+            з = getattr(ф, поле, None)
+            ком = getattr(з, "commands", з) if з is not None else None
+            if isinstance(ком, (set, tuple, list, frozenset)):
+                ловцы.append((set(map(str, ком)), н.callback))
+            elif isinstance(ком, str):
+                ловцы.append(({ком}, н.callback))
+print("найдено обработчиков с командами:", len(ловцы))
+print("все команды:", sorted({к for ком, _ in ловцы for к in ком}))
+
+for имя in ("stats", "risk_test", "history", "signal"):
+    обработчик = next((cb for ком, cb in ловцы if имя in ком), None)
+    if обработчик is None:
+        print(f"  {имя}: НЕ ЗАРЕГИСТРИРОВАН")
+        continue
+    м = Отправитель()
+    м.text = "/" + имя + (" BTC" if имя == "signal" else "")
+    отправлено.clear()
+    try:
+        asyncio.run(обработчик(м))
+        print(f"  {имя}: вызван без ошибок, ответ {len(отправлено)} симв.")
+        if отправлено:
+            print("     ", отправлено[0].replace("\n", " ")[:110])
+    except Exception as е:
+        print(f"  {имя}: УПАЛ {type(е).__name__}: {str(е)[:160]}")
+        traceback.print_exc(limit=3)
+'''
+р = subprocess.run([ВЕНВ, "-X", "utf8", "-c", код], capture_output=True, text=True, timeout=240)
+вывод = (р.stdout or "") + (("\nSTDERR:\n" + р.stderr[-1200:]) if р.stderr.strip() else "")
+print(вывод.strip()[:3000] or "пустой вывод")
+for имя in ПРОБЫ:
+    ок(f"/{имя} отвечает", f"  {имя}: вызван без ошибок" in р.stdout and "response" not in р.stdout)
+    ок(f"/{имя} не падает", f"  {имя}: УПАЛ" not in р.stdout)
+
+print("\n=== 3. что бот делал последние 20 минут ===")
+р = subprocess.run(["bash", "-c",
+                    "journalctl -u hermes-bot --since '20 min ago' --no-pager | tail -20"],
+                   capture_output=True, text=True, timeout=90)
+print("     " + ("\n     ".join(р.stdout.strip().splitlines()) or "тишина в журнале"))
+
+итог = sum(1 for _, з in ПРОВЕРКИ if з)
+print(f"\nИТОГ: {итог}/{len(ПРОВЕРКИ)}")
+sys.exit(0 if итог == len(ПРОВЕРКИ) else 1)
