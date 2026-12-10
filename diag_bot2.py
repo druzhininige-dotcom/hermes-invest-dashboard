@@ -83,7 +83,8 @@ for имя in ("stats", "risk_test", "history", "signal"):
         print(f"  {имя}: УПАЛ {type(е).__name__}: {str(е)[:160]}")
         traceback.print_exc(limit=3)
 '''
-р = subprocess.run([ВЕНВ, "-X", "utf8", "-c", код], capture_output=True, text=True, timeout=240)
+р = subprocess.run([ВЕНВ, "-X", "utf8", "-c", код], capture_output=True, text=True,
+                   timeout=240, encoding="utf-8", errors="replace")
 вывод = (р.stdout or "") + (("\nSTDERR:\n" + р.stderr[-1200:]) if р.stderr.strip() else "")
 print(вывод.strip()[:3000] or "пустой вывод")
 for имя in ПРОБЫ:
@@ -99,8 +100,12 @@ print("     " + ("\n     ".join(р.stdout.strip().splitlines()) or "тишина
 # итог считаем по выводу дочернего вызова: каждая проблемная строка = провал
 вывод = р.stdout or ""
 провалов = sum(вывод.count(м) for м in ("НЕ ЗАРЕГИСТРИРОВАН", "УПАЛ "))
+# ВАЖНО: ненулевой код возврата дочернего вызова — это НЕ провал команд.
+# Скрипт внутри намеренно завершается 1, когда нашёл проблему и уже напечатал её.
+# Поэтому код возврата здесь не учитываем: считаем только явные метки в выводе.
 if not вывод.strip():
-    print("ДОЧЕРНИЙ ВЫЗОВ НЕ ДАЛ ВЫВОДА")
+    print("ДОЧЕРНИЙ ВЫЗОВ НЕ ДАЛ ВЫВОДА:")
+    print("  " + (р.stderr or "stderr пуст").strip().splitlines()[-1][:200])
     провалов = max(провалов, 1)
 print(f"\nИТОГ: {'все команды работают' if not провалов else f'проблем: {провалов}'}")
 sys.exit(0 if not провалов else 1)
