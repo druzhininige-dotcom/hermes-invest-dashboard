@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Hermes Invest Signals</title>
+<!-- INV-050 ШАГ 4.1: PWA — установка на рабочий стол Android -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Гермес">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#0f1420;--card:#161d2c;--tx:#e8edf5;--mut:#8e9aaf;--acc:#2f81f7;--up:#2ecc71;--dn:#e74c3c;--warn:#f0b429}
@@ -64,6 +73,20 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 .wl-card h4{margin:0 0 6px;font-size:14px;color:var(--tx)}
 .wl-card .wl-del{float:right;background:transparent;border:0;color:#e74c3c;font-size:16px;padding:0 4px;cursor:pointer}
 .wl-ok{color:#2ecc71}.wl-bad{color:#e74c3c}.wl-mut{color:var(--mut)}
+/* INV-050 ШАГ 2.2/3.1: деньги в карточке + сортировка/фильтр списка */
+.wl-money{margin-top:6px;padding-top:6px;border-top:1px dashed #243149;line-height:1.65}
+.wl-money b{font-variant-numeric:tabular-nums}
+.wl-filters{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.wl-filters .seg button{flex:1;font-size:11.5px;padding:7px 4px}
+.wl-filters .seg button.on{background:var(--acc);color:#fff}
+/* INV-050 ШАГ 3.2: подсказки тикеров */
+.wl-sug{display:none;margin:-4px 0 10px}
+.wl-sug.on{display:block}
+.wl-sug-item{display:flex;justify-content:space-between;gap:8px;padding:9px 11px;
+  background:var(--card);border-radius:9px;margin-top:5px;font-size:12.5px;cursor:pointer}
+.wl-sug-item:active{background:#243149}
+.wl-sug-item b{color:var(--tx)}
+.wl-sug-item span{color:var(--mut);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wl-disc{background:rgba(240,180,41,.1);border-left:3px solid #f0b429;border-radius:8px;padding:9px 11px;margin-top:8px;font-size:11.5px;color:#f0b429;line-height:1.5}
 .box b{color:var(--tx)}
 .cta{display:flex;gap:6px;margin-top:10px}
@@ -122,6 +145,14 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 .riskpos .rplose b{color:#ff7b6b}
 .riskpos .rpgain b{color:#4ade80}
 .btn-stage4{opacity:.45;cursor:not-allowed}
+/* INV-050: техподдержка @Dexi9221 — три точки входа */
+.sup-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid rgba(255,120,120,.45);
+  border-radius:10px;background:rgba(255,90,90,.12);color:#ff9b9b;font-size:12.5px;font-weight:600;
+  text-decoration:none;white-space:nowrap}
+.sup-btn:active{background:rgba(255,90,90,.22)}
+.sup-hint{margin-top:8px;padding:8px 10px;border-radius:9px;background:rgba(255,90,90,.10);
+  border:1px solid rgba(255,90,120,.35);font-size:12px;line-height:1.4}
+.sup-hint a{color:#ff9b9b;font-weight:600;text-decoration:none}
 .riskscale{display:flex;justify-content:space-between;font-size:10px;color:var(--mut);margin-top:6px}
 .riskwarn{font-size:11.5px;color:#f1c40f;margin-top:10px;line-height:1.45;min-height:0}
 .riskwarn.red{color:#ff7b6b}
@@ -143,7 +174,10 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 <body>
 <div class="head">
   <div><div class="greet" id="greet">Привет!</div><div class="badge" id="tz">Asia/Vladivostok (UTC+10)</div></div>
-  <button class="pro" onclick="document.getElementById('tariff').classList.add('on')">Тарифы (скоро)</button>
+  <div style="display:flex;gap:8px;align-items:center">
+    <a class="sup-btn" id="sup-head" href="https://t.me/Dexi9221" target="_blank" rel="noopener">🆘 Поддержка</a>
+    <button class="pro" onclick="document.getElementById('tariff').classList.add('on')">Тарифы (скоро)</button>
+  </div>
 </div>
 
 <!-- РЫНОК -->
@@ -165,9 +199,24 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
     <input id="wl-t" placeholder="Тикер: BTC, ETH, AAPL, SBER, 1000PEPE" autocomplete="off">
     <button id="wl-go">➕ Добавить</button>
   </div>
+  <!-- INV-050 ШАГ 3.2: подсказки по всей вселенной — Bybit + Т-Инвестиции -->
+  <div id="wl-sug" class="wl-sug"></div>
   <div class="wl-bar">
     <button id="wl-show">📋 Мой список</button>
     <button id="wl-exp">📤 Экспорт xlsx</button>
+  </div>
+  <!-- INV-050 ШАГ 3.1: сортировка и фильтр по вердикту -->
+  <div class="wl-filters">
+    <div class="seg" id="wl-sort">
+      <button data-wlsort="e" class="on">По Expectancy</button>
+      <button data-wlsort="chg">По 24ч</button>
+      <button data-wlsort="vol">По объёму</button>
+    </div>
+    <div class="seg" id="wl-verdict">
+      <button data-wlverdict="all" class="on">Все</button>
+      <button data-wlverdict="ok">🔥 Рентабельные</button>
+      <button data-wlverdict="bad">⚠️ Убыточные</button>
+    </div>
   </div>
   <div id="wl-out"></div>
 
@@ -278,6 +327,19 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
   </div>
   <div class="box">Рекомендация: не более 3% на сделку. Вы можете выбрать до 30%, но принимаете риски (оферта).</div>
   <div class="box">Live-замок: реальных сигналов нет (0 &lt; 50 форвардных сделок). Всё — БУМАГА/ИЗУЧИТЬ.</div>
+  <!-- INV-050 ШАГ 4.1: установка PWA (кнопка появляется, когда браузер разрешил) -->
+  <div class="setrow" id="pwa-install" style="display:none;cursor:pointer">
+    <span>📲 Установить приложение</span><span class="sup-btn">Установить</span>
+  </div>
+  <!-- INV-050 ШАГ 1.1: техподдержка -->
+  <div class="setrow">Техподдержка
+    <a class="sup-btn" id="sup-settings" href="https://t.me/Dexi9221" target="_blank" rel="noopener">🆘 Написать</a>
+  </div>
+  <div class="box">
+    <b>🆘 Поддержка — @Dexi9221</b><br>
+    Не работает сигнал, ошибка «недостаточно данных», не добавляется тикер —
+    пиши напрямую. Отвечаем по существу, без ботов-автоответчиков.
+  </div>
   <!-- INV-043: полный юридический документ, не модалка -->
   <div class="box" id="offer-link">
     <b>Оферта — полный текст</b><br>
@@ -362,6 +424,11 @@ const объём = v => v == null ? '—' : v >= 1e9 ? '$'+(v/1e9).toFixed(2)+'B
   : v >= 1e6 ? '$'+(v/1e6).toFixed(1)+'M' : '$'+(v/1e3).toFixed(0)+'K';
 const знак = v => v == null ? 'н/д' : (v>=0?'+':'') + v.toFixed(2) + '%';
 
+// INV-050 ШАГ 1.3: единая подсказка там, где данных нет или что-то сломалось.
+const ПОДДЕРЖКА = 'https://t.me/Dexi9221';
+const подсказкаПоддержки = () =>
+  `<div class="sup-hint">Не работает? → <a href="${ПОДДЕРЖКА}" target="_blank" rel="noopener">@Dexi9221</a></div>`;
+
 function спарк(ряд) {
   if (!ряд || ряд.length < 2) return '<svg width="54" height="20"></svg>';
   const lo = Math.min(...ряд), hi = Math.max(...ряд), р = (hi-lo)||1;
@@ -423,17 +490,16 @@ async function перспективы() {
   $('fire').textContent = перспективно ? '🔥 Скрыть перспективные' : '🔥 Перспективные';
   if (!перспективно) { $('promise').innerHTML = ''; return; }
   $('promise').innerHTML = '<div class="box">Считаю фильтр…</div>';
-  const о = await (await fetch(API+'/api/promising')).json();
-  // INV-048 ШАГ 4.3: «Перспективные» перефильтровываются под выбранный риск.
-  // Высокий риск → только стабильные (умеренное движение), чтобы не кормить
-  // волатильностью; низкий риск → весь список.
+  const о = await (await fetch(API+'/api/promising?риск='+encodeURIComponent(рискТекущий))).json();
+  // INV-050-mega2: отбор под риск живёт на сервере (перспективные()).
+  // Раньше здесь стоял ВТОРОЙ фильтр с обратной логикой: при высоком риске
+  // оставлял только спокойные (≤5%), при низком — весь список. Пользователь
+  // видел один и тот же набор при всех рисках. Дубль убран, остался сервер.
   const п = число_или_дефолт(рискТекущий);
-  let строки = о.строки || [];
-  if (п > 10) строки = строки.filter(с => Math.abs(Number(с.изм) || 0) <= 5);
-  else if (п > 3) строки = строки.filter(с => Math.abs(Number(с.изм) || 0) <= 10);
-  const зона = п > 10 ? '🔴 риск ' + п + '% — только стабильные (движение ≤5%)'
-             : п > 3 ? '🟡 риск ' + п + '% — умеренные (движение ≤10%)'
-             : '🟢 риск ' + п + '% — весь список';
+  const строки = о.строки || [];
+  const зона = п > 15 ? '🔴 риск ' + п + '% — волатильные (движение от 5%, объём от $20 млн)'
+             : п > 3 ? '🟡 риск ' + п + '% — умеренно активные (движение 3–15%)'
+             : '🟢 риск ' + п + '% — спокойные и ликвидные (движение до 8%)';
   $('promise').innerHTML = `<div class="sect">${о.пояснение} · БУМАГА/ИЗУЧИТЬ</div>`
     + `<div class="box">${зона}</div>`
     + (строки.length ? строки.map(с => строка({...с, ряд: с.ряд})).join('')
@@ -471,9 +537,25 @@ function вердиктКласс(в) {
 
 function карточка(к) {
   if (!к.есть) {
-    return `<div class="wl-card wl-bad"><h4>${к.тикер || '?'}</h4>${к.сообщение}</div>`;
+    return `<div class="wl-card wl-bad"><h4>${к.тикер || '?'}</h4>${к.сообщение}${подсказкаПоддержки()}</div>`;
   }
   const e = к.expectancy_r, w = к['winrate_%'], dd = к.max_dd_r;
+  // INV-050 ШАГ 2.2: те же деньги, что в сигнале — под текущий риск пользователя.
+  const п = число_или_дефолт(рискИзПамяти() ?? рискТекущий);
+  const риск = ДЕПОЗИТ * п / 100;
+  const серия = серияУбытков(п);
+  let деньгиБлок = `<div class="wl-money wl-mut">Средний результат: нет бэктеста</div>`;
+  if (e != null && Number.isFinite(Number(e))) {
+    const eПроц = e * п;                       // % депозита на одну сделку
+    const плюс = eПроц >= 0;
+    const класс = плюс ? 'wl-ok' : 'wl-bad';
+    деньгиБлок = `
+      <div class="wl-money">
+        <span>Позиция <b>$${деньги(риск)}</b> · стоп <b class="wl-bad">−$${деньги(риск)}</b> · цель <b class="wl-ok">+$${деньги(риск * (к.rr || 2))}</b></span><br>
+        <span>Сделка в среднем: <b class="${класс}">${плюс ? '+' : '−'}${Math.abs(eПроц).toFixed(2)}% депозита (${плюс ? '+' : '−'}$${Math.abs(ДЕПОЗИТ * eПроц / 100).toFixed(2)})</b></span><br>
+        <span>Рентабельно: <b class="${класс}">${плюс ? 'ДА' : 'НЕТ'}</b> · серия 5 убытков: <b class="wl-bad">−${(серия * 100).toFixed(1)}% (−$${деньги(ДЕПОЗИТ * серия)})</b></span>
+      </div>`;
+  }
   return `<div class="wl-card">
     <button class="wl-del" data-удалить="${к.тикер}" title="Убрать">🗑</button>
     <h4>${к.тикер} <span class="wl-mut" style="font-size:11.5px">${к.источник || ''}</span></h4>
@@ -483,10 +565,26 @@ function карточка(к) {
     Expectancy: <b>${e != null ? e.toFixed(3) + 'R' : '—'}</b> ·
     Winrate: <b>${w != null ? w + '%' : '—'}</b> ·
     MaxDD: <b>${dd != null ? dd + 'R' : '—'}</b><br>
+    ${деньгиБлок}
     <span class="${вердиктКласс(к.вердикт)}"><b>${к.вердикт}</b></span>
     ${к.причина ? `<br><span class="wl-mut" style="font-size:11px">${к.причина}</span>` : ''}
     <div class="wl-disc">БУМАГА/ИЗУЧИТЬ · без плеча · это аналитика, не сигнал · торгуешь сам — отвечаешь сам</div>
   </div>`;
+}
+
+// INV-050 ШАГ 3.1: состояние сортировки и фильтра живёт в памяти вкладки.
+let wlСортировка = 'e', wlВердикт = 'all';
+
+function отфильтроватьСписок(карточки) {
+  const eч = к => (к.expectancy_r == null ? null : Number(к.expectancy_r));
+  let р = карточки;
+  if (wlВердикт === 'ok') р = р.filter(к => eч(к) != null && eч(к) > 0);
+  if (wlВердикт === 'bad') р = р.filter(к => eч(к) != null && eч(к) <= 0);
+  const копия = р.slice();
+  if (wlСортировка === 'e') копия.sort((а, б) => (eч(б) ?? -1e9) - (eч(а) ?? -1e9));
+  if (wlСортировка === 'chg') копия.sort((а, б) => (Number(б.изм) || 0) - (Number(а.изм) || 0));
+  if (wlСортировка === 'vol') копия.sort((а, б) => (Number(б.объём) || 0) - (Number(а.объём) || 0));
+  return копия;
 }
 
 async function мойСписок() {
@@ -497,13 +595,16 @@ async function мойСписок() {
       $('wl-out').innerHTML = '<div class="box">Список пуст. Введи тикер выше — BTC, ETH, AAPL, SBER.</div>';
       return;
     }
+    const все = о.карточки, видно = отфильтроватьСписок(все);
     $('wl-out').innerHTML = `<div class="sect">Инструментов: ${о.инструментов} из ${о.лимит}` +
-      (о.лучший ? ` · лучший по Expectancy: ${о.лучший}` : '') + '</div>' +
-      о.карточки.map(карточка).join('');
+      (о.лучший ? ` · лучший по Expectancy: ${о.лучший}` : '') +
+      (видно.length !== все.length ? ` · показано ${видно.length}` : '') + '</div>' +
+      (видно.length ? видно.map(карточка).join('')
+        : '<div class="box">Под этот фильтр никто не подходит — переключи на «Все».</div>');
     document.querySelectorAll('#wl-out [data-удалить]').forEach(б =>
       б.onclick = () => удалитьТикер(б.dataset.удалить));
   } catch (e) {
-    $('wl-out').innerHTML = '<div class="box">Нет связи с сервером</div>';
+    $('wl-out').innerHTML = '<div class="box">Нет связи с сервером' + подсказкаПоддержки() + '</div>';
   }
 }
 
@@ -544,6 +645,59 @@ $('wl-go').onclick = добавитьТикер;
 $('wl-t').addEventListener('keydown', е => { if (е.key === 'Enter') добавитьТикер(); });
 $('wl-show').onclick = мойСписок;
 $('wl-exp').onclick = экспортСписка;
+// INV-050 ШАГ 3.1: переключатели сортировки и фильтра перерисовывают список.
+document.querySelectorAll('#wl-sort button').forEach(б => б.onclick = () => {
+  wlСортировка = б.dataset.wlsort;
+  document.querySelectorAll('#wl-sort button').forEach(о => о.classList.toggle('on', о === б));
+  if ($('wl-out').children.length) мойСписок();
+});
+document.querySelectorAll('#wl-verdict button').forEach(б => б.onclick = () => {
+  wlВердикт = б.dataset.wlverdict;
+  document.querySelectorAll('#wl-verdict button').forEach(о => о.classList.toggle('on', о === б));
+  if ($('wl-out').children.length) мойСписок();
+});
+
+// INV-050 ШАГ 3.2: подсказки при вводе. Ищем по всей вселенной (Bybit + акции),
+// а не по 17 базовым — иначе новый тикер не найти, хотя он торгуется.
+let сугТаймер = null, сугЗапрос = 0;
+
+function скрытьПодсказки() {
+  const б = $('wl-sug');
+  if (б) { б.classList.remove('on'); б.innerHTML = ''; }
+}
+
+async function подсказатьТикеры(запрос) {
+  const мой = ++сугЗапрос;
+  const б = $('wl-sug');
+  if (!запрос || запрос.length < 1) { скрытьПодсказки(); return; }
+  try {
+    const о = await (await fetch(`${API}/api/tickers?q=${encodeURIComponent(запрос)}`)).json();
+    if (мой !== сугЗапрос) return;              // пришёл устаревший ответ
+    const все = [...(о.крипта || []), ...(о.акции || [])];
+    if (!все.length) {
+      б.innerHTML = `<div class="wl-sug-item"><b>${запрос}</b><span>не найдено — проверить всё равно можно</span></div>`;
+      б.classList.add('on');
+      return;
+    }
+    б.innerHTML = все.slice(0, 12).map(п =>
+      `<div class="wl-sug-item" data-тикер="${п.тикер}">
+         <b>${п.тикер}</b><span>${п.источник}${п.название ? ' · ' + п.название : ''}</span>
+       </div>`).join('');
+    б.classList.add('on');
+    б.querySelectorAll('[data-тикер]').forEach(э => э.onclick = () => {
+      $('wl-t').value = э.dataset.тикер;
+      скрытьПодсказки();
+      добавитьТикер();
+    });
+  } catch (e) { скрытьПодсказки(); }
+}
+
+$('wl-t').addEventListener('input', е => {
+  const з = е.target.value.trim();
+  clearTimeout(сугТаймер);
+  // Пауза 260 мс: не дёргаем сервер на каждую букву.
+  сугТаймер = setTimeout(() => подсказатьТикеры(з), 260);
+});
 
 function кривая(canvas, ряд) {
   const c = $(canvas), x = c.getContext('2d');
@@ -563,6 +717,17 @@ function кривая(canvas, ряд) {
 }
 
 // INV-047 ШАГ 1: блок «Под ваш риск X%» — размер позиции от текущего риска.
+// INV-050 ШАГ 2: плюс денежный expectancy и серия из 5 убытков.
+// E_R × риск% = средний результат одной сделки в процентах депозита.
+// Серия 5 подряд считается по формуле 1−(1−риск)^5 (реинвест позиции),
+// а не «риск × 5»: при 25% формула даёт −76.3% депозита, а не −125%.
+let eRТекущий = null;   // {e, сделок, winrate} для открытого тикера
+
+function серияУбытков(п) {
+  const доля = число_или_дефолт(п) / 100;
+  return 1 - Math.pow(1 - доля, 5);   // доля депозита, 0..1
+}
+
 function отрисоватьПозицию(о) {
   const блок = $('riskpos');
   if (!блок) return;
@@ -583,15 +748,44 @@ function отрисоватьПозицию(о) {
   const сл = Number(о.sl), тп = Number(о.tp);
   const стопЦена = Number.isFinite(сл) ? цена(сл) : '—';
   const цельЦена = Number.isFinite(тп) ? цена(тп) : '—';
+  const серия = серияУбытков(п);
+  const серияДеньги = ДЕПОЗИТ * серия;
+
+  // Денежный E: только если бэктест по тикеру уже пришёл.
+  let строкаE = '';
+  if (eRТекущий && Number.isFinite(eRТекущий.e)) {
+    const eПроц = eRТекущий.e * п;                    // % депозита на сделку
+    const eДеньги = ДЕПОЗИТ * eПроц / 100;
+    const плюс = eПроц >= 0;
+    строкаE = `
+    <div class="rprow ${плюс ? 'rpgain' : 'rplose'}">
+      <span>Средний результат сделки (E ${eRТекущий.e.toFixed(3)}R × ${п}%)</span>
+      <b>${плюс ? '+' : ''}${eПроц.toFixed(2)}% = ${плюс ? '+' : '−'}$${Math.abs(eДеньги).toFixed(2)}</b>
+    </div>
+    <div class="rprow ${плюс ? 'rpgain' : 'rplose'}">
+      <span>Рентабельно?</span>
+      <b>${плюс ? 'ДА' : 'НЕТ'}</b>
+    </div>
+    <div style="font-size:11px;color:var(--mut);margin-top:4px">
+      E посчитан на ${eRТекущий.сделок ?? '?'} сделках за 90 дней${eRТекущий.winrate != null ? ', winrate ' + eRТекущий.winrate + '%' : ''}.
+      ${плюс ? '' : 'Отрицательное E не приукрашиваем: при таком риске система в среднем теряет.'}
+    </div>`;
+  } else {
+    строкаE = `<div class="rprow"><span>Средний результат сделки</span><b>считаю…</b></div>`;
+  }
+
   блок.innerHTML = `
-    <div class="setrow" style="margin:0 0 6px">Под ваш риск ${п}% (депозит ${ДЕПОЗИТ.toLocaleString('ru-RU')})</div>
+    <div class="setrow" style="margin:0 0 6px">Если войти сейчас с риском ${п}% (депозит ${ДЕПОЗИТ.toLocaleString('ru-RU')})</div>
     <div class="rprow"><span>Размер позиции</span><b>$${риск.toLocaleString('ru-RU', {maximumFractionDigits:2})}</b></div>
-    <div class="rprow rplose"><span>Стоп-лосс (цена ${стопЦена})</span><b>−$${риск.toLocaleString('ru-RU', {maximumFractionDigits:2})}</b></div>
-    <div class="rprow rpgain"><span>Тейк-профит (цена ${цельЦена})</span><b>+$${прибыль.toLocaleString('ru-RU', {maximumFractionDigits:2})}</b></div>
+    <div class="rprow rplose"><span>Стоп-лосс (цена ${стопЦена})</span><b>−$${риск.toLocaleString('ru-RU', {maximumFractionDigits:2})} (−${п}%)</b></div>
+    <div class="rprow rpgain"><span>Тейк-профит (цена ${цельЦена})</span><b>+$${прибыль.toLocaleString('ru-RU', {maximumFractionDigits:2})} (+${п * RR}%)</b></div>
     <div class="rprow"><span>R:R</span><b>1:${RR}</b></div>
+    ${строкаE}
+    <div class="rprow rplose"><span>Серия из 5 убытков подряд</span><b>−$${серияДеньги.toFixed(0)} (−${(серия * 100).toFixed(1)}%)</b></div>
     <div style="font-size:11px;color:var(--mut);margin-top:6px">
       Риск ${п}% от ${ДЕПОЗИТ.toLocaleString('ru-RU')} = $${риск.toLocaleString('ru-RU')}.
-      Меняется в Настройках. ${п > РИСК_РЕКОМ ? 'Выше рекомендации 3%.' : 'В пределах рекомендации.'}
+      Формула серии: 1−(1−${п / 100})^5. Меняется в Настройках.
+      ${п > РИСК_РЕКОМ ? 'Выше рекомендации 3%.' : 'В пределах рекомендации.'}
     </div>`;
 }
 
@@ -602,7 +796,26 @@ function отрисоватьАкцию(о) {
     Цена: ${ц}<br><br>
     ⚠️ Сигнал доступен только для крипты (Bybit/Binance).<br>
     Для акций — только просмотр цены и аналитика.<br><br>
-    ${о.пометка}<br><span style="font-size:11px">${о.tf} · данные Т-Инвестиций, только просмотр</span>`;
+    ${о.пометка}<br><span style="font-size:11px">${о.tf} · данные Т-Инвестиций, только просмотр</span>`
+    + (ц === 'нет данных' ? подсказкаПоддержки() : '');
+}
+
+// INV-050 ШАГ 2.1: E_R тянем отдельным запросом — бэктест 90 дней не должен
+// задерживать появление сигнала. Пришёл — перерисовываем блок.
+let eЗапрос = 0;
+async function загрузитьE(тикер, о) {
+  const мой = ++eЗапрос;
+  eRТекущий = null;
+  отрисоватьПозицию(о);
+  try {
+    const а = await (await fetch(`${API}/api/analysis?тикер=${encodeURIComponent(тикер)}`,
+                                 {cache: 'no-store'})).json();
+    if (мой !== eЗапрос) return;              // пользователь уже выбрал другой тикер
+    if (а.есть && Number.isFinite(Number(а.expectancy_r))) {
+      eRТекущий = { e: Number(а.expectancy_r), сделок: а.сделок, winrate: а['winrate_%'] };
+    }
+  } catch (e) { /* нет связи — блок честно останется «считаю…» */ }
+  if (мой === eЗапрос) отрисоватьПозицию(о);
 }
 
 async function loadSignal() {
@@ -648,16 +861,21 @@ async function loadSignal() {
     } else if (!о.сигнал_есть) {
       // Нет данных под этот таймфрейм — честно предлагаем другой.
       $('signal').innerHTML = `<b>${о.тикер} · ${о.tf}</b><br>
-        ${о.ошибка || 'Недостаточно данных'}${о.почему_live ? '<br><span style="font-size:11px">' + о.почему_live + '</span>' : ''}`;
+        ${о.ошибка || 'Недостаточно данных'}${о.почему_live ? '<br><span style="font-size:11px">' + о.почему_live + '</span>' : ''}`
+        + подсказкаПоддержки();
     } else {
       $('signal').innerHTML = `<b>${о.надпись} ${о.тикер} · ${о.tf}</b><br>
         Цена: ${цена(о.цена)} · RSI ${о.rsi ?? '—'} · тренд ${о.тренд}<br>
         Вход ${цена(о.вход)} · SL ${цена(о.sl)} · TP ${цена(о.tp)}<br>
-        ${о.пометка}<br><span style="font-size:11px">${о.почему_live} · ${Date.now()-т0} мс</span>`;
+        ${о.пометка}<br><span style="font-size:11px">${о.почему_live} · ${Date.now()-т0} мс</span>`
+        + (о.rsi == null || о.сл == null ? подсказкаПоддержки() : '');
     }
     отрисоватьПозицию(о);
+    // INV-050: E_R грузим только когда сигнал есть (по акциям бэктеста нет).
+    if (!о.акция && о.сигнал_есть) загрузитьE(текущая, о);
   } catch(e) {
-    $('signal').innerHTML = 'Нет связи с сервером';
+    $('signal').innerHTML = 'Нет связи с сервером' + подсказкаПоддержки();
+    eRТекущий = null;
     отрисоватьПозицию(null);
   }
   $('loading').style.display = 'none';
@@ -1016,6 +1234,31 @@ document.querySelectorAll('#nav button').forEach(б => б.onclick = () => openPa
 loadProfile(); загрузитьРиск(); грузить();
 setInterval(() => { if ($('p-market').classList.contains('on')) грузить(); }, 60000);
 setInterval(() => { if (перспективно) перспективы(); }, 600000);
+
+// INV-050 ШАГ 4.1: PWA. Каркас кэшируется, данные (/api/*) — всегда из сети.
+// Внутри Telegram SW не нужен: там страница живёт в вебвью, а не на рабочем столе.
+if ('serviceWorker' in navigator && !вТелеграме && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* офлайн-режим просто не включится */ });
+}
+
+// Кнопка «Установить приложение» показывается только когда браузер разрешил установку.
+let отложеннаяУстановка = null;
+window.addEventListener('beforeinstallprompt', (е) => {
+  е.preventDefault();
+  отложеннаяУстановка = е;
+  const б = $('pwa-install');
+  if (б) б.style.display = 'flex';
+});
+const кнопкаPwa = $('pwa-install');
+if (кнопкаPwa) кнопкаPwa.onclick = async () => {
+  if (!отложеннаяУстановка) {
+    alert('Открой адрес в Chrome на Android и выбери «Установить приложение» в меню ⋮');
+    return;
+  }
+  отложеннаяУстановка.prompt();
+  await отложеннаяУстановка.userChoice;
+  отложеннаяУстановка = null;
+};
 </script>
 </body>
 </html>
