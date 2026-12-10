@@ -1,9 +1,13 @@
-"""install_inv053.py — установка INV-053 на сервере. Запуск из VNC.
+"""install_inv053.py — установка INV-053 на сервере. Запуск БЕЗ аргументов.
 
-    curl -s http://IP:8913/install_inv053.py -o /tmp/i.py && python3 -X utf8 /tmp/i.py IP 8913
+    curl -s https://druzhininige-dotcom.github.io/hermes-invest-dashboard/install_inv053.py -o /tmp/i.py
+    python3 -X utf8 /tmp/i.py
 
-Забирает файлы с машины владельца, проверяет sha256, ставит таймеры,
-перезапускает сервисы и проверяет API на живом.
+Файлы берутся с GitHub Pages. Если нужно с другой машины — передай адрес:
+    python3 -X utf8 /tmp/i.py 163.5.99.57 8913
+
+Делает: копию старых файлов, запись новых, сверку хешей, два systemd-таймера,
+перезапуск hermes-api и hermes-bot, проверку API на живом.
 """
 from __future__ import annotations
 
@@ -18,6 +22,7 @@ from pathlib import Path
 
 АПП = Path("/opt/hermes/app")
 ЛОГИ = Path("/opt/hermes/logs")
+PAGES = "https://druzhininige-dotcom.github.io/hermes-invest-dashboard"
 
 ФАЙЛЫ = [
     "follow_up.py", "signal_bot_cmds.py", "cron_follow_up.py", "cron_auto_signals.py",
@@ -45,14 +50,13 @@ def служба(имя: str, скрипт: str) -> str:
             f"StandardError=append:/opt/hermes/logs/{скрипт}.log\n")
 
 
-def таймер(имя: str, скрипт: str, период: str) -> str:
-    return (f"[Unit]\nDescription=Hermes Invest {имя} ({скрипт})\n\n"
+def таймер(имя: str, период: str) -> str:
+    return (f"[Unit]\nDescription=Hermes Invest {имя}\n\n"
             f"[Timer]\nOnBootSec=3min\nOnUnitActiveSec={период}\nAccuracySec=30s\n\n"
             f"[Install]\nWantedBy=timers.target\n")
 
 
-def main(ip: str, порт: str) -> int:
-    база = f"http://{ip}:{порт}"
+def main(база: str) -> int:
     print(f"=== INV-053: установка с {база} ===")
     if not АПП.exists():
         print(f"НЕТ {АПП} — это не тот сервер")
@@ -64,13 +68,12 @@ def main(ip: str, порт: str) -> int:
         try:
             б = скачать(база, имя)
         except Exception as е:
-            print(f"  СКАЧАТЬ НЕ ВЫШЛО {имя}: {type(е).__name__} {str(е)[:80]}")
+            print(f"  СКАЧАТЬ НЕ ВЫШЛО {имя}: {type(е).__name__} {str(е)[:100]}")
+            print(f"  проверь, что {база}/{имя} открывается")
             return 1
         if len(б) < 500:
             print(f"  ПОДОЗРИТЕЛЬНО МАЛО {имя}: {len(б)} байт")
             return 1
-        # GitHub отдаёт LF, локально файлы с CRLF — на работу не влияет,
-        # но имена в списке нет — сравниваем и так, и так
         скачано[имя] = б
         print(f"  скачано {имя}: {len(б)} байт {hashlib.sha256(б).hexdigest()[:16]}")
 
@@ -81,21 +84,21 @@ def main(ip: str, порт: str) -> int:
 
     for имя, байты in скачано.items():
         п = АПП / имя
-        п.write_bytes(байты)          # байт в байт, CRLF не добавляем
+        п.write_bytes(байты)
         os.chmod(п, 0o644)
-        # сверяем байты, а при расхождении — с нормализованными переводами строк
         сейчас = п.read_bytes()
         ок = hashlib.sha256(сейчас).hexdigest() == hashlib.sha256(байты).hexdigest()
-        ок_н = hashlib.sha256(сейчас.replace(b"\r\n", b"\n")).hexdigest() == \
-               hashlib.sha256(байты.replace(b"\r\n", b"\n")).hexdigest()
-        print(f"  записан {имя}: {'хеш сошёлся' if ок else ('сошёлся после нормализации переводов строк' if ок_н else 'ХЕШ НЕ СОШЁЛСЯ')}")
-        if not (ок or ок_н):
+        if not ок:
+            ок = (hashlib.sha256(сейчас.replace(b"\r\n", b"\n")).hexdigest() ==
+                  hashlib.sha256(байты.replace(b"\r\n", b"\n")).hexdigest())
+        print(f"  записан {имя}: {'хеш сошёлся' if ок else 'ХЕШ НЕ СОШЁЛСЯ'}")
+        if not ок:
             return 1
 
     ЛОГИ.mkdir(parents=True, exist_ok=True)
     for имя, (скрипт, период) in ТАЙМЕРЫ.items():
         Path(f"/etc/systemd/system/{имя}.service").write_text(служба(имя, скрипт), encoding="utf-8")
-        Path(f"/etc/systemd/system/{имя}.timer").write_text(таймер(имя, скрипт, период), encoding="utf-8")
+        Path(f"/etc/systemd/system/{имя}.timer").write_text(таймер(имя, период), encoding="utf-8")
         print(f"  таймер {имя}: каждые {период} → {скрипт}")
 
     subprocess.run(["chown", "-R", "deploy:deploy", str(АПП)], check=False)
@@ -104,19 +107,24 @@ def main(ip: str, порт: str) -> int:
     for имя in ТАЙМЕРЫ:
         р = subprocess.run(["systemctl", "enable", "--now", f"{имя}.timer"],
                            capture_output=True, text=True)
-        print(f"  enable {имя}.timer: код {р.returncode} {р.stderr.strip()[:60]}")
+        print(f"  enable {имя}.timer: код {р.returncode}")
 
     for сервис in ("hermes-api", "hermes-bot"):
         р = subprocess.run(["systemctl", "restart", сервис], capture_output=True, text=True)
-        print(f"  restart {сервис}: код {р.returncode}")
+        print(f"  restart {сервис}: код {р.returncode} {р.stderr.strip()[:60]}")
 
-    time.sleep(5)
+    time.sleep(6)
     провалов = 0
     for сервис in ("hermes-api", "hermes-bot"):
         р = subprocess.run(["systemctl", "is-active", сервис], capture_output=True, text=True)
         сост = р.stdout.strip()
         print(f"  {сервис}: {сост}")
-        провалов += 0 if сост == "active" else 1
+        if сост != "active":
+            провалов += 1
+            ж = subprocess.run(["journalctl", "-u", сервис, "-n", "15", "--no-pager"],
+                               capture_output=True, text=True)
+            print("  --- последние строки журнала ---")
+            print("\n".join("    " + с for с in ж.stdout.strip().splitlines()[-12:]))
 
     for путь in ("/api/stats", "/api/history", "/api/risk_test"):
         try:
@@ -131,14 +139,19 @@ def main(ip: str, порт: str) -> int:
         р = subprocess.run(["systemctl", "is-active", f"{имя}.timer"], capture_output=True, text=True)
         сост = р.stdout.strip()
         print(f"  {имя}.timer: {сост}")
-        провалов += 0 if сост == "active" else 1
+        if сост != "active":
+            провалов += 1
 
     print("\nГОТОВО" if провалов == 0 else f"\nЕСТЬ ПРОБЛЕМЫ: {провалов}")
     return 0 if провалов == 0 else 1
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3:
-        print("нужны два аргумента: IP ПОРТ")
-        sys.exit(2)
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    if len(sys.argv) >= 3:
+        адрес, порт = sys.argv[1], sys.argv[2]
+        база = f"http://{адрес}:{порт}"
+    else:
+        база = PAGES
+        if len(sys.argv) == 2:
+            print(f"нужен и адрес, и порт (получено одно: {sys.argv[1]}), беру GitHub Pages")
+    sys.exit(main(база))
