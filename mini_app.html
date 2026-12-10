@@ -47,6 +47,14 @@ html[data-режим="браузер"] .greet{font-size:20px}
 .fire{width:100%;background:linear-gradient(135deg,#ff6b35,#f0b429);color:#fff;border:0;border-radius:11px;padding:11px;font-weight:700;font-size:13.5px;margin-bottom:10px}
 .list{display:flex;flex-direction:column;gap:3px}
 .row{display:grid;grid-template-columns:58px 1fr 62px 66px 54px;align-items:center;gap:6px;background:var(--card);border-radius:10px;padding:9px 11px}
+.trust{margin-top:11px;background:var(--card);border-radius:11px;padding:11px 12px}
+.trust-head{font-weight:700;font-size:13.5px;margin-bottom:7px}
+.trust-warn{margin:0 0 7px;padding:6px 9px;border-radius:7px;background:#3a1518;color:#ff8a8a;font-size:11.5px;line-height:1.35}
+.trust-row{display:grid;grid-template-columns:86px 66px 1fr;gap:7px;padding:3px 0;font-size:11.5px;align-items:baseline}
+.trust-f{color:var(--mut)}
+.trust-v{font-weight:700;text-align:right;white-space:nowrap}
+.trust-why{color:var(--mut);line-height:1.3}
+.trust-mark{margin-top:8px;font-size:10.5px;color:var(--mut);letter-spacing:.3px}
 .row .sym{font-weight:700;font-size:13.5px}
 .row .price{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .vol{font-size:11px;color:var(--mut);text-align:right;white-space:nowrap}
@@ -442,6 +450,27 @@ function строка(с) {
   return `<div class="row" data-t="${с.тикер}"><div class="sym">${с.тикер}</div>
     <div class="price">${цена(с.цена)}</div><div class="vol">${объём(с.объём)}</div>
     <div class="chg ${ц}">${знак(с.изм)}</div><div class="spark">${спарк(с.ряд)}</div></div>`;
+}
+
+// ── INV-051 шаг 1.2–1.3: доверие к анализу ─────────────────────────────
+// Балл считает сервер (доверие.py) и отдаёт в поле «доверие». Здесь только
+// показ: блок с раскладкой в карточке сигнала.
+function блокДоверия(д) {
+  if (!д || д.балл == null) return '';
+  const раскладка = (д.раскладка || []).map(ф => {
+    const знак = ф.дал >= ф.вес * 0.7 ? 'up' : ф.дал >= ф.вес * 0.4 ? '' : 'dn';
+    return `<div class="trust-row"><span class="trust-f">${ф.фактор}</span>
+      <span class="trust-v ${знак}">${ф.дал >= 0 ? '+' : ''}${ф.дал} / ${ф.вес}</span>
+      <span class="trust-why">${ф.пояснение}</span></div>`;
+  }).join('');
+  // 1.3: слабый сигнал прямо помечается — не рекомендуем даже в бумаге.
+  const слабо = д.балл < 40
+    ? '<div class="trust-warn">низкое доверие, не рекомендуем даже в бумаге</div>' : '';
+  return `<div class="trust">
+    <div class="trust-head">Доверие к анализу: ${д.балл}% ${д.значок || ''}</div>
+    ${слабо}${раскладка}
+    <div class="trust-mark">БУМАГА/ИЗУЧИТЬ</div>
+  </div>`;
 }
 
 // ── INV-048 ШАГ 4.2: баннер риска в «Рынке» ──────────────────────────
@@ -887,7 +916,8 @@ async function loadSignal() {
         Цена: ${цена(о.цена)} · RSI ${о.rsi ?? '—'} · тренд ${о.тренд}<br>
         Вход ${цена(о.вход)} · SL ${цена(о.sl)} · TP ${цена(о.tp)}<br>
         ${о.пометка}<br><span style="font-size:11px">${о.почему_live} · ${Date.now()-т0} мс</span>`
-        + (о.rsi == null || о.сл == null ? подсказкаПоддержки() : '');
+        + (о.rsi == null || о.сл == null ? подсказкаПоддержки() : '')
+        + блокДоверия(о.доверие);   // INV-051 шаг 1.1: доверие под сигналом
     }
     отрисоватьПозицию(о);
     // INV-050: E_R грузим только когда сигнал есть (по акциям бэктеста нет).
