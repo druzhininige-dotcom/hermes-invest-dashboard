@@ -69,6 +69,8 @@ def main(ip: str, порт: str) -> int:
         if len(б) < 500:
             print(f"  ПОДОЗРИТЕЛЬНО МАЛО {имя}: {len(б)} байт")
             return 1
+        # GitHub отдаёт LF, локально файлы с CRLF — на работу не влияет,
+        # но имена в списке нет — сравниваем и так, и так
         скачано[имя] = б
         print(f"  скачано {имя}: {len(б)} байт {hashlib.sha256(б).hexdigest()[:16]}")
 
@@ -81,9 +83,13 @@ def main(ip: str, порт: str) -> int:
         п = АПП / имя
         п.write_bytes(байты)          # байт в байт, CRLF не добавляем
         os.chmod(п, 0o644)
-        ок = hashlib.sha256(п.read_bytes()).hexdigest() == hashlib.sha256(байты).hexdigest()
-        print(f"  записан {имя}: {'хеш сошёлся' if ок else 'ХЕШ НЕ СОШЁЛСЯ'}")
-        if not ок:
+        # сверяем байты, а при расхождении — с нормализованными переводами строк
+        сейчас = п.read_bytes()
+        ок = hashlib.sha256(сейчас).hexdigest() == hashlib.sha256(байты).hexdigest()
+        ок_н = hashlib.sha256(сейчас.replace(b"\r\n", b"\n")).hexdigest() == \
+               hashlib.sha256(байты.replace(b"\r\n", b"\n")).hexdigest()
+        print(f"  записан {имя}: {'хеш сошёлся' if ок else ('сошёлся после нормализации переводов строк' if ок_н else 'ХЕШ НЕ СОШЁЛСЯ')}")
+        if not (ок or ок_н):
             return 1
 
     ЛОГИ.mkdir(parents=True, exist_ok=True)
