@@ -27,12 +27,12 @@ def ок(метка: str, значение: bool, деталь: str = "") -> Non
 
 print("=== 0. окружение ===")
 print("  cwd:", os.getcwd(), "| python:", sys.executable)
-sys.path.insert(0, str(АПП))
-os.chdir(АПП)
-print("  файлов .py в каталоге:", len(list(АПП.glob("*.py"))))
 if not АПП.is_dir():
     print(f"  КАТАЛОГА НЕТ: {АПП} — раздел 2 не сможет работать")
     sys.exit(2)
+sys.path.insert(0, str(АПП))
+os.chdir(АПП)
+print("  файлов .py в каталоге:", len(list(АПП.glob("*.py"))))
 for имя in ("bot_signals.py", "signal_bot_cmds.py", "follow_up.py"):
     файл = АПП / имя
     print(f"  {имя}: {'есть' if файл.exists() else 'НЕТ'}"
