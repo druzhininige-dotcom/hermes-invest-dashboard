@@ -66,17 +66,23 @@ class ПоддельноеСообщение:
 
 
 def команды_обработчика(обр) -> list[str]:
-    """Имена команд из фильтра, как их видит aiogram 3 (FilterObject.callback)."""
+    """Имена команд из фильтров обработчика.
+
+    aiogram 3 отдаёт filters либо списком (HandlerObject, 3.31), либо FilterObject,
+    внутри которого лежит .callback с собственным .filters. Разбираем обе формы.
+    """
     фильтр = getattr(обр, "filters", None)
-    вызов = getattr(фильтр, "callback", None) or getattr(фильтр, "call", None)
-    if вызов is None:
+    if фильтр is None:
         return []
-    результат = []
-    for ф in (getattr(вызов, "filters", None) or []):
-        имена = getattr(ф, "commands", None)
-        if имена:
-            результат.extend(имена)
-    return результат
+    кандидаты = фильтр if isinstance(фильтр, (list, tuple)) else []
+    for ветка in ("callback", "call"):
+        вызов = getattr(фильтр, ветка, None)
+        if вызов is not None:
+            кандидаты = list(кандидаты) + list(getattr(вызов, "filters", None) or []) + [вызов]
+    имена = []
+    for ф in кандидаты:
+        имена.extend(getattr(ф, "commands", None) or [])
+    return имена
 
 
 async def main() -> int:
