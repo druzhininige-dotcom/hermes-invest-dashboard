@@ -39,12 +39,33 @@ for имя in ("bot_signals.py", "signal_bot_cmds.py", "follow_up.py"):
           + (f", {файл.stat().st_size} байт" if файл.exists() else ""))
 
 print("\n=== 1. кто держит long polling ===")
-р = subprocess.run(["bash", "-c", "ps aux | grep -c '[b]ot_signals.py'"], capture_output=True, text=True, timeout=60)
-procs = int(р.stdout.strip() or 0)
+# VENV-питон на сервере запускает бота НЕ как "python bot_signals.py": в ps видно
+# /opt/hermes/venv/bin/python -X utf8 /opt/hermes/app/bot_signals.py, а бывает и
+# python -m bot_signals. Поэтому ищем процесс по любому признаку: имя файла, каталог,
+# имя службы. Раньше шаблон '[b]ot_signals.py' исключал и сам grep — и находил 0.
+try:
+    р = subprocess.run(["bash", "-c",
+                        "ps -eo pid,ppid,rss,args --no-headers | grep -Ei 'bot_signals|hermes-bot' | grep -v grep"],
+                       capture_output=True, text=True, timeout=60)
+except Exception as е:
+    print(f"     ps недоступен ({type(е).__name__}) — раздел 1 только для Linux")
+    р = subprocess.CompletedProcess([], 1, "", "")
+строки = [л for л in (р.stdout or "").strip().splitlines() if л.strip()]
+procs = len(строки)
 ок("работает ровно один процесс бота", procs == 1, f"найдено {procs}")
-р = subprocess.run(["bash", "-c", "ps aux | grep '[b]ot_signals.py' | awk '{print $2, $6/1024 \"МБ\", $11, $12}'"],
-                   capture_output=True, text=True, timeout=60)
-print("     " + (р.stdout.strip().replace("\n", "\n     ") or "процесс не найден"))
+for л in строки:
+    ч = л.split(None, 3)
+    print(f"     PID {ч[0]} (родитель {ч[1]}) {int(ч[2]) // 1024} МБ: {ч[3][:110]}")
+if not строки:
+    print("     процесс не найден")
+    # подсказка: кто вообще занимает очередь Telegram (может быть другой модуль)
+    р2 = subprocess.run(["bash", "-c",
+                         "ps -eo pid,args --no-headers | grep -E 'venv/bin/python|python3? ' | grep -v grep | head -8"],
+                        capture_output=True, text=True, timeout=60) if sys.platform != "win32" else subprocess.CompletedProcess([], 1, "", "")
+    if (р2.stdout or "").strip():
+        print("     все питоновские процессы на машине:")
+        for л in р2.stdout.strip().splitlines()[:8]:
+            print("       " + л.strip()[:110])
 
 print("\n=== 2. вызов настоящих обработчиков ===")
 код = r'''
