@@ -40,36 +40,30 @@ for имя in ("bot_signals.py", "signal_bot_cmds.py", "follow_up.py"):
 
 print("\n=== 1. кто держит long polling ===")
 # VENV-питон на сервере запускает бота НЕ как "python bot_signals.py": в ps видно
-# /opt/hermes/venv/bin/python -X utf8 /opt/hermes/app/bot_signals.py, а бывает и
-# python -m bot_signals. Поэтому ищем процесс по любому признаку: имя файла, каталог,
-# имя службы. Раньше шаблон '[b]ot_signals.py' исключал и сам grep — и находил 0.
+# /opt/hermes/venv/bin/python -X utf8 /opt/hermes/app/bot_signals.py — ни «hermes-bot»,
+# ни имени службы там нет. Грепать по 'hermes-bot' бессмысленно: получаешь 0 при живом боте.
+# Поэтому берём ВСЕ процессы и решаем по ARGS.
 try:
-    # В ps видно только "python -X utf8 .../bot_signals.py" — там НЕТ ни «hermes-bot»,
-    # ни имени службы. Шаблон 'bot_signals|hermes-bot' дал 0 при живом процессе.
-    # Поэтому берём все питоновские процессы и решаем по ARGS, а не по grep.
-    р = subprocess.run(["bash", "-c",
-                        "ps -eo pid,ppid,rss,args --no-headers | grep -E 'python' | grep -v grep"],
+    р = subprocess.run(["bash", "-c", "ps -eo pid,ppid,rss,args --no-headers"],
                        capture_output=True, text=True, timeout=60)
 except Exception as е:
     print(f"     ps недоступен ({type(е).__name__}) — раздел 1 только для Linux")
     р = subprocess.CompletedProcess([], 1, "", "")
-все = [л for л in (р.stdout or "").strip().splitlines() if л.strip()]
-# бот — только тот процесс, чей ARGS содержит bot_signals.py (строка «все процессы»
-# ниже печатается как справка и в подсчёт не идёт)
-строки = [л for л in все if "bot_signals.py" in л and "/tmp/d2.py" not in л]
-procs = len(строки)
+все = [л for л in (р.stdout or "").splitlines() if л.strip()]
+питон = [л for л in все if "python" in л and "grep" not in л]
+# бот — процесс, чей ARGS содержит bot_signals.py. Диагностику (/tmp/d2.py) не считаем.
+бот = [л for л in питон if "bot_signals.py" in л and "/tmp/d2.py" not in л]
+procs = len(бот)
 ок("работает ровно один процесс бота", procs == 1, f"найдено {procs}")
-for л in строки:
+for л in бот:
     ч = л.split(None, 3)
     print(f"     PID {ч[0]} (родитель {ч[1]}) {int(ч[2]) // 1024} МБ: {ч[3][:110]}")
-if not строки:
-    print("     процесс не найден")
-    # подсказка: кто вообще занимает очередь Telegram (может быть другой модуль)
-    р2 = subprocess.CompletedProcess([], 0, "\n".join(все[:8]), "")
-    if (р2.stdout or "").strip():
-        print("     все питоновские процессы на машине:")
-        for л in р2.stdout.strip().splitlines()[:8]:
-            print("       " + л.strip()[:110])
+if not бот:
+    print("     бот не найден среди процессов")
+# справка нужна всегда: она показывает, что бот вообще запущен и под каким именем файла
+print("     питоновские процессы на машине:")
+for л in питон[:8]:
+    print("       " + " ".join(л.split()[3:])[:110] or л[:110])
 
 print("\n=== 2. вызов настоящих обработчиков ===")
 код = r'''
