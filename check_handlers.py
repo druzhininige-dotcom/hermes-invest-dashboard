@@ -68,20 +68,21 @@ class ПоддельноеСообщение:
 def команды_обработчика(обр) -> list[str]:
     """Имена команд из фильтров обработчика.
 
-    aiogram 3 отдаёт filters либо списком (HandlerObject, 3.31), либо FilterObject,
-    внутри которого лежит .callback с собственным .filters. Разбираем обе формы.
+    aiogram 3.31: .filters = [FilterObject(callback=Command(...)), ...] — список,
+    а имена лежат в элементе.callback.commands. Более старые сборки отдают
+    FilterObject напрямую со своим .callback. Разбираем обе формы.
     """
     фильтр = getattr(обр, "filters", None)
     if фильтр is None:
         return []
-    кандидаты = фильтр if isinstance(фильтр, (list, tuple)) else []
-    for ветка in ("callback", "call"):
-        вызов = getattr(фильтр, ветка, None)
-        if вызов is not None:
-            кандидаты = list(кандидаты) + list(getattr(вызов, "filters", None) or []) + [вызов]
+    элементы = list(фильтр) if isinstance(фильтр, (list, tuple)) else [фильтр]
     имена = []
-    for ф in кандидаты:
-        имена.extend(getattr(ф, "commands", None) or [])
+    for э in элементы:
+        имена.extend(getattr(э, "commands", None) or [])
+        for ветка in ("callback", "call"):
+            вызов = getattr(э, ветка, None)
+            if вызов is not None:
+                имена.extend(getattr(вызов, "commands", None) or [])
     return имена
 
 
