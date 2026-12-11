@@ -88,10 +88,16 @@ async def main() -> int:
         print("ИМПОРТ УПАЛ:")
         traceback.print_exc(file=sys.stdout)
         return 1
-    дп = next((getattr(м, и) for и in dir(м)
-               if type(getattr(м, и)).__name__ == "Dispatcher"), None)
+    # диспетчер живёт ЛОКАЛЬНО в сборка_диспетчера(), в модуле его нет —
+    # собираем так же, как это делает main() бота
+    try:
+        дп = м.сборка_диспетчера()
+    except Exception:
+        print("СБОРКА ДИСПЕТЧЕРА УПАЛА:")
+        traceback.print_exc(file=sys.stdout)
+        return 1
     if дп is None:
-        print("диспетчер в модуле не найден — имена:", [и for и in dir(м) if not и.startswith("_")][:15])
+        print("сборка_диспетчера вернула пусто")
         return 1
     print(f"диспетчер найден, обработчиков: {len(дп.message.handlers)}")
 
