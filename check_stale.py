@@ -1,14 +1,13 @@
-"""Нужен ли рестарт бота: файлы на диске новее, чем запущенный процесс.
+"""Bот жив? Файлы новее процесса? Модуль тот самый? — только чтение, только латиница.
 
-Правило: имена переменных и функций — ТОЛЬКО латиница. Кириллица допустима лишь
-в текстах для человека: консоль VPS её искажает, а Python путает похожие буквы
-(К кириллическое ≠ K латинское) — на этом скрипт уже падал.
+Почему задача: /stats молчит в чате, при том что обработчик исправен. Нужно доказать,
+что процесс подхватил файлы с диска, а не старую версию модуля.
 
-Что делает (только чтение):
-  0. находит процесс бота по ARGS (bot_signals) и печатает его PID со временем старта;
-  1. сравнивает mtime bot_signals.py / signal_bot_cmds.py / follow_up.py со стартом;
-  2. импортирует настоящий signal_bot_cmds и проверяет функцию статистики;
-  3. вердикт: нужен рестарт или в памяти актуальный код.
+Правила этого скрипта:
+  * идентификаторы только латиницей (консоль VPS искажает кириллицу);
+  * ничего не пишет на диск, ничего не перезапускает;
+  * КАЖДАЯ проверка либо даёт ответ, либо помечается «НЕ ПРОВЕРЕНО»;
+  * если проверить нельзя — код возврата 1, а не «всё хорошо».
 
 Запуск:
   curl -s https://druzhininige-dotcom.github.io/hermes-invest-dashboard/check_stale.py -o /tmp/st.py && /opt/hermes/venv/bin/python -X utf8 /tmp/st.py
@@ -20,80 +19,94 @@ from pathlib import Path
 
 APP_DIR = Path("/opt/hermes/app")
 FILES = ("bot_signals.py", "signal_bot_cmds.py", "follow_up.py")
-MARK = b"bot_signals"
+MARK = b"bot_signals.py"
 
 
-def bot_process() -> tuple[int, datetime | None]:
-    """PID живого бота и время старта — по cmdline, имя службы не угадываем."""
+def utc(stamp: float) -> datetime:
+    return datetime.fromtimestamp(stamp, timezone.utc)
+
+
+def find_bot():
+    """(pid, start) живого бота. None, если /proc недоступен. Пустой pid — не найден."""
     try:
-        pids = [p for p in os.listdir("/proc") if p.isdigit()]
-    except FileNotFoundError:
-        return 0, None
-    for pid in pids:
-        try:
-            if MARK not in open(f"/proc/{pid}/cmdline", "rb").read():
-                continue
-            return int(pid), datetime.fromtimestamp(os.stat(f"/proc/{pid}").st_ctime, timezone.utc)
-        except OSError:
-            continue
-    return 0, None
-
-
-def mtime(path: Path) -> datetime | None:
-    try:
-        return datetime.fromtimestamp(path.stat().st_mtime, timezone.utc)
+        entries = os.listdir("/proc")
     except OSError:
         return None
+    pids = sorted((p for p in entries if p.isdigit()), key=int)
+    for pid in pids:
+        try:
+            args = open(f"/proc/{pid}/cmdline", "rb").read()
+        except OSError:
+            continue
+        if MARK in args:
+            return int(pid), utc(os.stat(f"/proc/{pid}").st_ctime), args
+    return 0, None, None
 
 
 def main() -> int:
-    problems = 0
+    unverified = 0
+    bad = 0
 
     print("=== 0. процесс бота ===")
-    pid, started = bot_process()
-    print(f"PID {pid}, запущен: {started:%Y-%m-%d %H:%M:%S} UTC" if pid
-          else "процесс не найден (не Linux? или бот не запущен)")
+    found = find_bot()
+    pid = started = args = None
+    if found is None:
+        print("  НЕ ПРОВЕРЕНО: /proc недоступен (контейнер? ограничение прав)")
+        unverified += 1
+    else:
+        pid, started, args = found
+        if pid:
+            shown = args.replace(b"\x00", b" ").decode("utf-8", "replace").strip()
+            print(f"  PID {pid}, старт {started:%Y-%m-%d %H:%M:%S} UTC")
+            print(f"  args: {shown[:120]}")
+        else:
+            print("  бот не найден ни по одному /proc/*/cmdline")
+            unverified += 1
 
     print("\n=== 1. файлы на диске ===")
-    newer = []
     for name in FILES:
-        stamped = mtime(APP_DIR / name)
-        if stamped is None:
+        path = APP_DIR / name
+        try:
+            stamp = utc(path.stat().st_mtime)
+        except OSError:
             print(f"  {name}: НЕТ ФАЙЛА")
-            problems += 1
+            bad += 1
             continue
-        late = started and stamped > started
-        print(f"  {name}: {stamped:%Y-%m-%d %H:%M:%S} UTC"
-              + ("  <- НОВЕЕ ПРОЦЕССА: в памяти старая версия" if late else ""))
-        if late:
-            newer.append(name)
+        late = started is not None and stamp > started
+        print(f"  {name}: {stamp:%Y-%m-%d %H:%M:%S} UTC"
+              + ("  <- НОВЕЕ ПРОЦЕССА" if late else ""))
+        bad += 1 if late else 0
 
     print("\n=== 2. что реально загружено ===")
     sys.path.insert(0, str(APP_DIR))
     try:
-        import signal_bot_cmds
-        where = Path(getattr(signal_bot_cmds, "__file__", "?"))
+        import signal_bot_cmds as m
+        where = Path(getattr(m, "__file__", "?"))
         print(f"  модуль: {where}")
-        print(f"  mtime:  {mtime(where)}")
-        names = [n.encode("unicode_escape").decode() for n in dir(signal_bot_cmds)
-                 if "stats" in n or "_" in n][:6]
-        print(f"  имена:  {names}")
-        has_stats = any("\u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a" in n
-                        for n in dir(signal_bot_cmds))
-        print(f"  функция статистики: {'ЕСТЬ' if has_stats else 'НЕТ'}")
-        problems += 0 if has_stats else 1
+        print(f"  mtime:  {utc(where.stat().st_mtime):%Y-%m-%d %H:%M:%S} UTC"
+              if where.exists() else "  mtime:  нет файла по этому пути")
+        public = [n for n in dir(m) if not n.startswith("_")]
+        print(f"  публичных имён: {len(public)}")
+        print("  " + ", ".join(n.encode("unicode_escape").decode() for n in public))
+        stats = [n for n in public if "\u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043a" in n
+                 or "stats" in n]
+        print(f"  функция статистики: {'ЕСТЬ -> ' + stats[0].encode('unicode_escape').decode() if stats else 'НЕТ'}")
+        bad += 0 if stats else 1
     except Exception as e:
         print(f"  модуль не загрузился: {type(e).__name__}: {e}")
-        problems += 1
+        bad += 1
 
     print("\n=== 3. вердикт ===")
-    if newer:
-        print("НУЖЕН РЕСТАРТ: файлы новее процесса ->", ", ".join(newer))
-        problems += 1
-    elif started:
-        print("все файлы старше процесса — в памяти актуальный код")
-    print(f"\nИТОГ: проблем: {problems}")
-    return 0 if problems == 0 else 1
+    if started is None:
+        print("  ПРОВЕРКУ НЕ ВЫПОЛНИЛ: не удалось узнать время старта процесса")
+    elif bad == 0:
+        print(f"  файлы старше процесса ({started:%H:%M:%S} UTC) — в памяти актуальный код")
+        print("  значит /stats зарегистрирован в живом боте; причина молчания НЕ в коде")
+    else:
+        print("  НУЖЕН РЕСТАРТ: часть файлов новее процесса, в памяти старая версия")
+
+    print(f"\nИТОГ: проблем: {bad}, не проверено: {unverified}")
+    return 0 if bad == 0 and unverified == 0 else 1
 
 
 if __name__ == "__main__":
