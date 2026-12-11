@@ -24,7 +24,17 @@ def ок(метка: str, значение: bool, деталь: str = "") -> Non
     print(f"  {'ОК ' if значение else 'НЕТ'} {метка}{(' — ' + деталь) if деталь else ''}")
 
 
-print("=== 1. кто держит long polling ===")
+print("=== 0. окружение ===")
+print("  cwd:", os.getcwd(), "| python:", sys.executable)
+sys.path.insert(0, str(АПП))
+os.chdir(АПП)
+print("  файлов .py в каталоге:", len(list(АПП.glob("*.py"))))
+for имя in ("bot_signals.py", "signal_bot_cmds.py", "follow_up.py"):
+    файл = АПП / имя
+    print(f"  {имя}: {'есть' if файл.exists() else 'НЕТ'}"
+          + (f", {файл.stat().st_size} байт" if файл.exists() else ""))
+
+print("\n=== 1. кто держит long polling ===")
 р = subprocess.run(["bash", "-c", "ps aux | grep -c '[b]ot_signals.py'"], capture_output=True, text=True, timeout=60)
 procs = int(р.stdout.strip() or 0)
 ок("работает ровно один процесс бота", procs == 1, f"найдено {procs}")
@@ -50,8 +60,15 @@ class Отправитель:
         отправлено.append(str(text)[:120])
         return type("M", (), {"message_id": 1})()
 
-import bot_signals
-дп = bot_signals.сборка_диспетчера()
+try:
+    import bot_signals
+    print("модуль:", bot_signals.__file__)
+    дп = bot_signals.сборка_диспетчера()
+    print("диспетчер:", type(дп).__name__)
+except Exception as е:
+    print("ОШИБКА ЗАГРУЗКИ:", type(е).__name__, str(е)[:300])
+    traceback.print_exc(limit=4)
+    sys.exit(2)
 
 ловцы = []
 for н in дп.message.handlers:
@@ -103,8 +120,8 @@ print("     " + ("\n     ".join(р.stdout.strip().splitlines()) or "тишина
 # ВАЖНО: ненулевой код возврата дочернего вызова — это НЕ провал команд.
 # Скрипт внутри намеренно завершается 1, когда нашёл проблему и уже напечатал её.
 # Поэтому код возврата здесь не учитываем: считаем только явные метки в выводе.
-if not вывод.strip():
-    print("ДОЧЕРНИЙ ВЫЗОВ НЕ ДАЛ ВЫВОДА:")
+if "найдено обработчиков с командами" not in вывод:
+    print("РАЗДЕЛ 2 НЕ ОТРАБОТАЛ — причина выше")
     print("  " + (р.stderr or "stderr пуст").strip().splitlines()[-1][:200])
     провалов = max(провалов, 1)
 print(f"\nИТОГ: {'все команды работают' if not провалов else f'проблем: {провалов}'}")
