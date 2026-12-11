@@ -44,13 +44,19 @@ print("\n=== 1. кто держит long polling ===")
 # python -m bot_signals. Поэтому ищем процесс по любому признаку: имя файла, каталог,
 # имя службы. Раньше шаблон '[b]ot_signals.py' исключал и сам grep — и находил 0.
 try:
+    # В ps видно только "python -X utf8 .../bot_signals.py" — там НЕТ ни «hermes-bot»,
+    # ни имени службы. Шаблон 'bot_signals|hermes-bot' дал 0 при живом процессе.
+    # Поэтому берём все питоновские процессы и решаем по ARGS, а не по grep.
     р = subprocess.run(["bash", "-c",
-                        "ps -eo pid,ppid,rss,args --no-headers | grep -Ei 'bot_signals|hermes-bot' | grep -v grep"],
+                        "ps -eo pid,ppid,rss,args --no-headers | grep -E 'python' | grep -v grep"],
                        capture_output=True, text=True, timeout=60)
 except Exception as е:
     print(f"     ps недоступен ({type(е).__name__}) — раздел 1 только для Linux")
     р = subprocess.CompletedProcess([], 1, "", "")
-строки = [л for л in (р.stdout or "").strip().splitlines() if л.strip()]
+все = [л for л in (р.stdout or "").strip().splitlines() if л.strip()]
+# бот — только тот процесс, чей ARGS содержит bot_signals.py (строка «все процессы»
+# ниже печатается как справка и в подсчёт не идёт)
+строки = [л for л in все if "bot_signals.py" in л and "/tmp/d2.py" not in л]
 procs = len(строки)
 ок("работает ровно один процесс бота", procs == 1, f"найдено {procs}")
 for л in строки:
@@ -59,9 +65,7 @@ for л in строки:
 if not строки:
     print("     процесс не найден")
     # подсказка: кто вообще занимает очередь Telegram (может быть другой модуль)
-    р2 = subprocess.run(["bash", "-c",
-                         "ps -eo pid,args --no-headers | grep -E 'venv/bin/python|python3? ' | grep -v grep | head -8"],
-                        capture_output=True, text=True, timeout=60) if sys.platform != "win32" else subprocess.CompletedProcess([], 1, "", "")
+    р2 = subprocess.CompletedProcess([], 0, "\n".join(все[:8]), "")
     if (р2.stdout or "").strip():
         print("     все питоновские процессы на машине:")
         for л in р2.stdout.strip().splitlines()[:8]:
