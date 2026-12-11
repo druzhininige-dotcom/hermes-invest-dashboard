@@ -77,9 +77,11 @@ except Exception as е:
 ловцы = []
 for н in дп.message.handlers:
     for ф in н.filters:
-        for поле in ("commands", "command"):
-            з = getattr(ф, поле, None)
-            ком = getattr(з, "commands", з) if з is not None else None
+        # aiogram 3: фильтр обёрнут в FilterObject, а сам Command лежит в .callback
+        for объект in (ф, getattr(ф, "callback", None)):
+            if объект is None:
+                continue
+            ком = getattr(объект, "commands", None)
             if isinstance(ком, (set, tuple, list, frozenset)):
                 ловцы.append((set(map(str, ком)), н.callback))
             elif isinstance(ком, str):
