@@ -43,8 +43,28 @@ from pathlib import Path
 HTML_ЦЕЛЬ = АПП / "дашборд" / "mini_app.html"
 HTML_ИСТОЧНИК = "mini_app.html"
 
-# ожидаемые sha256 (определяются при выкладке, не жёстко — сверка по факту)
-ОЖИДАЕМЫЕ: dict[str, str] = {}
+# ожидаемые sha256 файлов НА PAGES (как их отдаёт GitHub Pages, LF).
+# Сверяется с фактом скачивания: битая загрузка → отказ ставить.
+ОЖИДАЕМЫЕ = {
+    "podpischiki.py":      "41d137c7c3a6cdaa5c46df6ca22defc5a5e39fc8daf679b8194290bf7b626e3d",
+    "ux_mira.py":          "5abad98081bc32f9735529c3a65c6d58d73a36d9390faa02deab9cfa9266bd67",
+    "follow_up.py":        "2eaf7563950aba537bd65fe99276a8fb1a8afc7c27f8a0c6d05f98b7e966e44f",
+    "filtr_signalov.py":   "d2e2aeedcc7680688cc93810235c4982652cf15b8516678b6929312102d72ca2",
+    "zapusk_api_shag1.py": "cba6a5fd76ef622ef5e204d40268e80db169fd989051c8d62dcb7fe77b9330c1",
+    "mini_app.html":       "9b29825d3fdc19c656caac69ed5983908ec4fb83aa511b1f4ec9d4fe74f2b79c",
+}
+
+
+def сверить(имя_на_pages: str, байты: bytes) -> bool:
+    """Сверка скачанного с ожидаемым хешем (если ожидание задано)."""
+    жд = ОЖИДАЕМЫЕ.get(имя_на_pages)
+    if not жд:
+        return True
+    факт = hashlib.sha256(байты).hexdigest()
+    if факт != жд:
+        print(f"  ХЕШ НЕ СОШЁЛСЯ {имя_на_pages}: ждём {жд[:16]}, пришло {факт[:16]}")
+        return False
+    return True
 
 
 def скачать(имя: str) -> bytes:
@@ -72,6 +92,8 @@ def main() -> int:
         if len(б) < 400:
             print(f"  ПОДОЗРИТЕЛЬНО МАЛО {имя_на_pages}: {len(б)} байт")
             return 1
+        if not сверить(имя_на_pages, б):
+            return 1
         скачано[имя] = б
         print(f"  скачано {имя}: {len(б)} б {hashlib.sha256(б).hexdigest()[:16]}")
 
@@ -82,6 +104,8 @@ def main() -> int:
         return 1
     if len(html) < 50000:
         print(f"  HTML ПОДОЗРИТЕЛЬНО МАЛО: {len(html)} байт")
+        return 1
+    if not сверить(HTML_ИСТОЧНИК, html):
         return 1
     if "signal-category" not in html.decode("utf-8", "ignore"):
         print("  В HTML НЕТ БЛОКА ФИЛЬТРА (signal-category) — не ставим")
