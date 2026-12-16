@@ -37,6 +37,7 @@ from pathlib import Path
     "ux_мира.py":          "ux_mira.py",
     "follow_up.py":        "follow_up.py",
     "фильтр_сигналов.py":  "filtr_signalov.py",
+    "перехват_контекста_сигнала.py": "perehvat_konteksta.py",
     "запуск_api_шаг1.py":  "zapusk_api_shag1.py",
 }
 # отдельная статика
@@ -48,8 +49,9 @@ HTML_ИСТОЧНИК = "mini_app.html"
 ОЖИДАЕМЫЕ = {
     "podpischiki.py":      "41d137c7c3a6cdaa5c46df6ca22defc5a5e39fc8daf679b8194290bf7b626e3d",
     "ux_mira.py":          "5abad98081bc32f9735529c3a65c6d58d73a36d9390faa02deab9cfa9266bd67",
-    "follow_up.py":        "2eaf7563950aba537bd65fe99276a8fb1a8afc7c27f8a0c6d05f98b7e966e44f",
-    "filtr_signalov.py":   "0bd209d44db8c2a08602bb33f05f719a06085e19a2ba833d7af67e67dd5e6ce7",
+    "follow_up.py":        "70376ecf1e52475731bdc8c35144be9c1e7bb3e14fe2468a15a3beb823b20d03",
+    "filtr_signalov.py":   "ee872c271db943df22a22175f8c0f21fdd3b47427e535cd0fd83b2c9fbd3d462",
+    "perehvat_konteksta.py": "f67b9323eb7c988701c1c1f9e4ccc37b9c8592a6b287174553e5770f13009e1c",
     "zapusk_api_shag1.py": "edd997a2b67b360c62e6f8485b8eedd51c0a1734a4f226ac6c7a3587d44efbcb",
     "mini_app.html":       "98f9251bfb958167031652e4c43292ebb9910d2d8c2987dbbebd86efd4845755",
 }
