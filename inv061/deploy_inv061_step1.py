@@ -49,7 +49,7 @@ HTML_ИСТОЧНИК = "mini_app.html"
     "podpischiki.py":      "41d137c7c3a6cdaa5c46df6ca22defc5a5e39fc8daf679b8194290bf7b626e3d",
     "ux_mira.py":          "5abad98081bc32f9735529c3a65c6d58d73a36d9390faa02deab9cfa9266bd67",
     "follow_up.py":        "2eaf7563950aba537bd65fe99276a8fb1a8afc7c27f8a0c6d05f98b7e966e44f",
-    "filtr_signalov.py":   "d2e2aeedcc7680688cc93810235c4982652cf15b8516678b6929312102d72ca2",
+    "filtr_signalov.py":   "46f3039b1710cffb96572e313f28056541da81e439e619d2a3bda69ce3383d7c",
     "zapusk_api_shag1.py": "cba6a5fd76ef622ef5e204d40268e80db169fd989051c8d62dcb7fe77b9330c1",
     "mini_app.html":       "9b29825d3fdc19c656caac69ed5983908ec4fb83aa511b1f4ec9d4fe74f2b79c",
 }
@@ -200,6 +200,20 @@ def main() -> int:
         print("  /api/report/level: отвечает (штатные маршруты на месте)")
     except Exception as е:
         print(f"  /api/report/level: НЕ ОТВЕЧАЕТ — {type(е).__name__} {str(е)[:90]}")
+        провалов += 1
+
+    # латинский путь (в VNC кириллицу не набрать): user + category=crypto
+    try:
+        with urllib.request.urlopen(база + "/api/signals/filter?user=%D0%B3%D0%BE%D1%81%D1%82%D1%8C"
+                                    "&category=crypto", timeout=30) as r:
+            д = json.loads(r.read().decode())
+        ок_лат = д.get("категория") == "крипта" and д.get("сохранено") is True
+        print(f"  латиница user+category=crypto: категория={д.get('категория')}, "
+              f"сохранено={д.get('сохранено')} — {'ОК' if ок_лат else 'НЕ ОК'}")
+        if not ок_лат:
+            провалов += 1
+    except Exception as е:
+        print(f"  латиница user+category=crypto: НЕ ОТВЕЧАЕТ — {type(е).__name__} {str(е)[:90]}")
         провалов += 1
 
     print()
