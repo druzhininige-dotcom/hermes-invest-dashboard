@@ -177,6 +177,10 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 .modalbtns{display:flex;gap:8px;margin-top:14px}
 .modalbtns button{flex:1;padding:11px;border:0;border-radius:9px;font-size:13px;background:#243149;color:var(--mut)}
 .modalbtns button.accept{background:#e74c3c;color:#fff;font-weight:600}
+/* INV-057: длинные тикеры валют (CNYRUB_TOM) шире колонки 58px */
+#fx .row { grid-template-columns: 96px 1fr 86px 74px 54px; }
+#fx .sym { font-size: 10px; letter-spacing: -0.2px; overflow: hidden; text-overflow: ellipsis; }
+#fx .price { text-align: right; padding-right: 8px; }
 </style>
 </head>
 <body>
@@ -230,6 +234,10 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 
   <div class="sect">Крипта · Bybit</div>
   <div class="list" id="crypto"></div>
+  <div class="sect">Валюты к рублю · МОЕХ · только просмотр</div>
+
+  <div class="list" id="fx"></div>
+
   <div class="sect">Акции · Т-Инвестиции · только просмотр</div>
   <div class="list" id="stocks"></div>
   <div class="disc">Все сигналы БУМАГА/ИЗУЧИТЬ · без плеча · торгуешь сам — отвечаешь сам.</div>
@@ -244,13 +252,16 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
   </div>
   <div class="loading" id="loading">⏳ Сигнал готовится…</div>
   <canvas id="chart" width="900" height="340"></canvas>
+  <div id="живо" style="font-size:11px;color:var(--mut);text-align:right;margin:-6px 4px 8px">живой</div>
   <div class="box" id="signal"></div>
   <!-- INV-047: размер позиции под выбранный риск -->
   <div class="box riskpos" id="riskpos"></div>
+  <!-- INV-054: направление называет бот. Человек не выбирает Лонг/Шорт —
+       иначе он «подписывает» решение, которого не понимает, и потом
+       справедливо говорит: сигнал не сработал. Кнопка одна: «Сигнал». -->
   <div class="cta">
-    <button class="long" onclick="alert('БУМАГА/ИЗУЧИТЬ: реальных ордеров нет.'); return false;">↗ Лонг</button>
-    <button class="short" onclick="alert('БУМАГА/ИЗУЧИТЬ: реальных ордеров нет.'); return false;">↘ Шорт</button>
-    <button class="next" onclick="nextSignal()">⚡ Следующий</button>
+    <button class="next" style="flex:2" onclick="бумагаЗаписатьНаправление()">⚡ Сигнал</button>
+    <button class="next" onclick="nextSignal()">→ Другой</button>
   </div>
   <!-- INV-047 ШАГ 4: биржа закрыта до Этапа 4 (testnet) -->
   <div class="cta2"><button class="btn-stage4" id="open-exchange" disabled>🔒 Открыть на бирже</button></div>
@@ -261,6 +272,12 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 
 <!-- АНАЛИТИКА -->
 <section class="page" id="p-analytics">
+  <!-- INV-054: раньше вкладка не подписывала инструмент — человек не понимал,
+       о какой монете цифры. Теперь тикер крупно и переключатель рядом. -->
+  <div class="chips" id="chips2"></div>
+  <div class="sect" style="font-size:17px;margin:4px 0 8px">
+    📈 <b id="anTicker">—</b> <span id="anTf" style="font-size:12px;color:var(--mut)"></span>
+  </div>
   <div class="chips" id="tf2">
     <button data-h="12">12ч</button><button class="on" data-h="24">24ч</button>
     <button data-h="48">48ч</button><button data-h="72">3д</button>
@@ -276,6 +293,8 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
 <!-- INV-053 ШАГ 7.4: СТАТИСТИКА СИГНАЛОВ -->
 <section class="page" id="p-stats">
   <div class="box" id="stats-box">Загружаю статистику…</div>
+  <div class="sect">Мои сигналы — что было и чем кончилось</div>
+  <div class="box" id="my-signals">Загружаю…</div>
   <div class="sect">Win rate по уровням риска</div>
   <div class="box" id="stats-risk">Загружаю тест рисков…</div>
   <div class="sect">Последние сигналы</div>
@@ -338,8 +357,20 @@ canvas{width:100%;height:170px;background:var(--card);border-radius:12px;display
   </div>
   <div class="box" id="risk-monte">загрузка…</div>
 
+  <div class="setrow">Какие сигналы получать
+    <div class="seg" id="signal-category">
+      <button class="on" data-cat="всё">Всё</button>
+      <button data-cat="крипта">🪙 Крипта</button>
+      <button data-cat="биржа">📈 Биржа</button>
+    </div>
+  </div>
+  <div class="box" id="signal-category-hint">
+    <b>Всё</b> — приходят все сигналы: и крипта, и биржа.<br>
+    <b>Крипта</b> — только монеты (BTC, ETH, SOL…).<br>
+    <b>Биржа</b> — только акции (AAPL, MSFT, SBER…).
+  </div>
   <div class="setrow">Частота сигналов
-    <div class="seg"><button class="on" data-freq="часто">Часто</button><button data-freq="реже">Реже</button><button data-freq="выбр">Свои</button></div>
+    <div class="seg" id="signal-freq"><button class="on" data-freq="часто">Часто</button><button data-freq="реже">Реже</button><button data-freq="выбр">Свои</button></div>
   </div>
   <div class="setrow">Биржа для перехода
     <div class="seg"><button class="on" data-ex="bybit">Bybit</button><button data-ex="bingx">BINGX</button><button data-ex="okx">OKX</button></div>
@@ -417,7 +448,7 @@ const вТелеграме = !!(tg && typeof tg.initData === 'string' && tg.init
 
 // Адрес API. На GitHub Pages страница статична, поэтому берём внешний бэкенд.
 // Параметр ?api=... позволяет подставить другой адрес без пересборки файла.
-const API_ПО_УМОЛЧАНИЮ = 'https://hermes-invest-api.onrender.com';
+const API_ПО_УМОЛЧАНИЮ = 'https://109.107.181.173.nip.io';
 const API = new URLSearchParams(location.search).get('api')
   || (location.origin.includes('github.io') ? API_ПО_УМОЛЧАНИЮ : location.origin);
 
@@ -458,11 +489,24 @@ function спарк(ряд) {
 }
 
 function строка(с) {
+  // INV-057: у валют нет объёма — третья колонка несёт число сделок
+  // (NUMTRADES), а изменение — дневной ATR в процентах, не движение цены.
+  // Отказ по ликвидности виден в строке, а не прячется за «н/д».
+  const валюта = с.вид === 'валюта';
   const ц = с.изм == null ? '' : (с.изм >= 0 ? 'up' : 'dn');
-  return `<div class="row" data-t="${с.тикер}"><div class="sym">${с.тикер}</div>
-    <div class="price">${цена(с.цена)}</div><div class="vol">${объём(с.объём)}</div>
-    <div class="chg ${ц}">${знак(с.изм)}</div><div class="spark">${спарк(с.ряд)}</div></div>`;
+  const третья = валюта
+    ? (с.объём ? Math.round(с.объём).toLocaleString('ru-RU') + ' сд.' : '—')
+    : объём(с.объём);
+  const ценаТекст = с.цена != null ? цена(с.цена) : (с.отказ ? 'отказ' : 'н/д');
+  const подсказка = с.отказ ? ` title="${с.отказ}"` : '';
+  const хвост = валюта
+    ? `<div class="chg">ATR ${с.изм != null ? с.изм.toFixed(2) + '%' : '—'}</div><div class="spark"></div>`
+    : `<div class="chg ${ц}">${знак(с.изм)}</div><div class="spark">${спарк(с.ряд)}</div>`;
+  return `<div class="row" data-t="${с.тикер}"${подсказка}><div class="sym">${с.тикер}</div>
+    <div class="price">${ценаТекст}</div><div class="vol">${третья}</div>
+    ${хвост}</div>`;
 }
+
 
 // ── INV-051 шаг 1.2–1.3: доверие к анализу ─────────────────────────────
 // Балл считает сервер (доверие.py) и отдаёт в поле «доверие». Здесь только
@@ -513,6 +557,8 @@ function рисовать() {
   if (сортировка === 'price') строки.sort((а,б)=>(б.цена||0)-(а.цена||0));
   $('crypto').innerHTML = строки.filter(с=>с.вид==='крипта').map(строка).join('');
   $('stocks').innerHTML = строки.filter(с=>с.вид==='акция').map(строка).join('');
+
+  $('fx').innerHTML = строки.filter(с=>с.вид==='валюта').map(строка).join('');
   document.querySelectorAll('.row').forEach(р => р.onclick = () => {
     текущая = р.dataset.t; openPage('signal'); loadSignal();
   });
@@ -522,7 +568,8 @@ async function грузить() {
   try {
     const о = await (await fetch(API+'/api/market')).json();
     рынок = о.строки || [];
-    $('tz').textContent = о.пояс + ' · ' + о.обновлено;
+    // INV-054: бейдж пояса заполняет loadProfile (пояс человека), а не
+    // /api/market — тот возвращает пояс СЕРВЕРА и затирал верное значение.
     drawCrypto();
   } catch(e) { $('crypto').innerHTML = '<div class="box">Нет связи с сервером</div>'; }
 }
@@ -567,7 +614,60 @@ async function пересчитатьПерспективные() {
 }
 
 // ───────── INV-053: вкладка «Статистика» (винрейт, история, тест рисков) ─────────
+// INV-054: экран «Мои сигналы» — закрытые сделки с полными уровнями.
+// Человек должен сам проверить: когда дали сигнал, по какой цене входить,
+// где стоп и цель, чем кончилось и с каким результатом.
+// INV-054: пояс спрашивающего. Вынесен наружу — внутри loadProfile()
+// переменная не видна другим функциям, и экран падал на ReferenceError.
+function мойПояс() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; }
+  catch (е) { return ''; }
+}
+
+async function loadMySignals() {
+  const блок = $('my-signals');
+  if (!блок) return;
+  try {
+    const о = await (await fetch(API + '/api/my_signals?tz=' +
+      encodeURIComponent(мойПояс()), {cache: 'no-store'})).json();
+    const список = о.сигналы || [];
+    if (!список.length) {
+      блок.innerHTML = '<div style="opacity:.7">Закрытых сигналов пока нет. ' +
+        'Как только сигнал дойдёт до цели или стопа — он появится здесь.</div>';
+      return;
+    }
+    const метка = {won: '✅ сработал', lost: '❌ не сработал', expired: '⏰ истёк'};
+    const шапка = `За всё время: <b>${о.решённых}</b> закрытых, ` +
+      `сработало <b>${о.верных}</b>` +
+      (о.точность != null ? ` — <b>${о.точность}%</b>` : '') +
+      (о.битых ? `<div style="opacity:.65;margin-top:6px">Не учтено ${о.битых}: ` +
+        `в этих записях стоп и цель стояли не с той стороны от входа — ` +
+        `результат посчитать нельзя.</div>` : '');
+    const строки = список.slice(0, 25).map(с => {
+      const когда = (с.closed_at || с.created_at || '').slice(0, 16).replace('T', ' ');
+      const напр = с.direction === 'LONG' ? 'Лонг' : 'Шорт';
+      const итог = с.уровни_верные
+        ? `${метка[с.status] || с.status} · <b>${(с.result_R ?? 0).toFixed(2)}R</b>`
+        : '⚠️ уровни записаны неверно — результат не учтён';
+      return `<div style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07)">
+        <div style="display:flex;justify-content:space-between;gap:8px">
+          <span><b>${с.ticker}</b> ${напр}</span><span style="opacity:.7">${когда}</span>
+        </div>
+        <div style="font-size:12px;opacity:.8;margin-top:3px">
+          Вход ${с.entry ?? '—'} · Стоп ${с.sl ?? '—'} · Тейк ${с.tp ?? '—'}
+        </div>
+        <div style="font-size:12px;margin-top:2px">${итог}</div>
+      </div>`;
+    }).join('');
+    блок.innerHTML = шапка + '<div style="margin-top:10px">' + строки + '</div>';
+  } catch (е) {
+    блок.innerHTML = '<div style="opacity:.7">Не удалось загрузить историю. ' +
+      'Потяни вниз, чтобы обновить.</div>';
+  }
+}
+
 async function loadStats() {
+  loadMySignals();   // INV-054: список закрытых сделок отдельным блоком
   try {
     const ст = await (await fetch(API + '/api/stats')).json();
     const с = ст.статистика || {};
@@ -650,7 +750,7 @@ function openPage(имя) {
   if (имя === 'analytics') loadAnalytics();
   if (имя === 'stats') loadStats();
   if (имя === 'profile') loadProfile();
-  if (имя === 'settings') { загрузитьРиск(); загрузитьУровень(); }
+  if (имя === 'settings') { загрузитьРиск(); загрузитьУровень(); загрузитьФильтр(); }
   if (имя === 'market') {
     обновитьБаннерРиска();  // INV-048: баннер не ждёт 60-секундного опроса
     // INV-050-final-2: риск меняют в «Настройках», а блок «Перспективных»
@@ -868,6 +968,8 @@ function серияУбытков(п) {
 }
 
 function отрисоватьПозицию(о) {
+  // INV-054: карточка в три строки — вход, стоп, тейк. Человеку нужно
+  // три числа, а не R:R, E и формула серии убытков. Всё остальное ушло.
   const блок = $('riskpos');
   if (!блок) return;
   if (!о || !о.сигнал_есть || !Number.isFinite(Number(о.вход)) || !Number(о.вход)) {
@@ -878,53 +980,23 @@ function отрисоватьПозицию(о) {
   блок.style.display = 'block';
   const п = число_или_дефолт(рискИзПамяти() ?? рискТекущий);
   const риск = ДЕПОЗИТ * п / 100;
-  // INV-047 ТЗ 1.2: R:R фиксированный 1:2 на уровне расчёта денег.
-  // Цены SL/TP из сигнала показываем рядом, но прибыль считаем по 1:2 —
-  // иначе размер цели «плывёт» от округления цены и расходится с ТЗ.
-  const RR = 2;
-  const прибыль = риск * RR;
-  // Ключи в ответе API латиницей: sl / tp (вход — кириллицей).
   const сл = Number(о.sl), тп = Number(о.tp);
   const стопЦена = Number.isFinite(сл) ? цена(сл) : '—';
   const цельЦена = Number.isFinite(тп) ? цена(тп) : '—';
-  const серия = серияУбытков(п);
-  const серияДеньги = ДЕПОЗИТ * серия;
-
-  // Денежный E: только если бэктест по тикеру уже пришёл.
-  let строкаE = '';
-  if (eRТекущий && Number.isFinite(eRТекущий.e)) {
-    const eПроц = eRТекущий.e * п;                    // % депозита на сделку
-    const eДеньги = ДЕПОЗИТ * eПроц / 100;
-    const плюс = eПроц >= 0;
-    строкаE = `
-    <div class="rprow ${плюс ? 'rpgain' : 'rplose'}">
-      <span>Средний результат сделки (E ${eRТекущий.e.toFixed(3)}R × ${п}%)</span>
-      <b>${плюс ? '+' : ''}${eПроц.toFixed(2)}% = ${плюс ? '+' : '−'}$${Math.abs(eДеньги).toFixed(2)}</b>
-    </div>
-    <div class="rprow ${плюс ? 'rpgain' : 'rplose'}">
-      <span>Рентабельно?</span>
-      <b>${плюс ? 'ДА' : 'НЕТ'}</b>
-    </div>
-    <div style="font-size:11px;color:var(--mut);margin-top:4px">
-      E посчитан на ${eRТекущий.сделок ?? '?'} сделках за 90 дней${eRТекущий.winrate != null ? ', winrate ' + eRТекущий.winrate + '%' : ''}.
-      ${плюс ? '' : 'Отрицательное E не приукрашиваем: при таком риске система в среднем теряет.'}
-    </div>`;
-  } else {
-    строкаE = `<div class="rprow"><span>Средний результат сделки</span><b>считаю…</b></div>`;
-  }
 
   блок.innerHTML = `
-    <div class="setrow" style="margin:0 0 6px">Если войти сейчас с риском ${п}% (депозит ${ДЕПОЗИТ.toLocaleString('ru-RU')})</div>
-    <div class="rprow"><span>Размер позиции</span><b>$${риск.toLocaleString('ru-RU', {maximumFractionDigits:2})}</b></div>
-    <div class="rprow rplose"><span>Стоп-лосс (цена ${стопЦена})</span><b>−$${риск.toLocaleString('ru-RU', {maximumFractionDigits:2})} (−${п}%)</b></div>
-    <div class="rprow rpgain"><span>Тейк-профит (цена ${цельЦена})</span><b>+$${прибыль.toLocaleString('ru-RU', {maximumFractionDigits:2})} (+${п * RR}%)</b></div>
-    <div class="rprow"><span>R:R</span><b>1:${RR}</b></div>
-    ${строкаE}
-    <div class="rprow rplose"><span>Серия из 5 убытков подряд</span><b>−$${серияДеньги.toFixed(0)} (−${(серия * 100).toFixed(1)}%)</b></div>
+    <div class="rprow" style="font-size:15px;padding:10px 0">
+      <span>Вход</span><b>${цена(о.вход)}</b>
+    </div>
+    <div class="rprow rplose" style="font-size:15px;padding:10px 0">
+      <span>Стоп</span><b>${стопЦена}</b>
+    </div>
+    <div class="rprow rpgain" style="font-size:15px;padding:10px 0">
+      <span>Тейк</span><b>${цельЦена}</b>
+    </div>
     <div style="font-size:11px;color:var(--mut);margin-top:6px">
       Риск ${п}% от ${ДЕПОЗИТ.toLocaleString('ru-RU')} = $${риск.toLocaleString('ru-RU')}.
-      Формула серии: 1−(1−${п / 100})^5. Меняется в Настройках.
-      ${п > РИСК_РЕКОМ ? 'Выше рекомендации 3%.' : 'В пределах рекомендации.'}
+      ${п > РИСК_РЕКОМ ? 'Выше рекомендации 3% — уменьши в Настройках.' : ''}
     </div>`;
 }
 
@@ -1013,11 +1085,17 @@ async function loadSignal() {
         + (о.rsi == null || о.сл == null ? подсказкаПоддержки() : '')
         + блокДоверия(о.доверие);   // INV-051 шаг 1.1: доверие под сигналом
     }
+    // INV-054: кнопкам Лонг/Шорт нужно, что записывать.
+    последнийСигнал = о.сигнал_есть && о.вход && о.tp && о.sl
+      ? {тикер: о.тикер, вход: о.вход, tp: о.tp, sl: о.sl, tf: о.tf || tf,
+         направление: о.направление, голоса: о.голоса, почему: о.почему_направление}
+      : null;
     отрисоватьПозицию(о);
     // INV-050: E_R грузим только когда сигнал есть (по акциям бэктеста нет).
     if (!о.акция && о.сигнал_есть) загрузитьE(текущая, о);
   } catch(e) {
     $('signal').innerHTML = 'Нет связи с сервером' + подсказкаПоддержки();
+    последнийСигнал = null;
     eRТекущий = null;
     отрисоватьПозицию(null);
   }
@@ -1025,6 +1103,62 @@ async function loadSignal() {
 }
 
 function выбрать(т) { текущая = т; loadSignal(); }
+// INV-054 ШАГ 2: сигнал сам называет направление — человек только подтверждает.
+let последнийСигнал = null;
+
+async function бумагаЗаписатьНаправление() {
+  const о = последнийСигнал;
+  if (!о || !о.вход || !о.tp || !о.sl) {
+    показатьИтог('Сигнал ещё не готов — подожди или нажми «→ Другой».', false);
+    return;
+  }
+  // Направление пришло с сервера. Если его нет — честно отказываемся
+  // записывать, а не подставляем Лонг по умолчанию.
+  const напр = о.направление === 'Шорт' ? 'SHORT' : о.направление === 'Лонг' ? 'LONG' : '';
+  if (!напр) {
+    показатьИтог('В сигнале нет направления — нажми «→ Другой».', false);
+    return;
+  }
+  const ид = вТелеграме ? (tg.initDataUnsafe?.user?.id || '') : '';
+  const риск = (typeof состояниеРиска === 'object' && состояниеРиска?.риск)
+    ? состояниеРиска.риск : 0.01;
+  const п = new URLSearchParams({
+    ticker: о.тикер, direction: напр,
+    entry: о.вход, tp: о.tp, sl: о.sl,
+    risk: риск, tf: о.tf || tf,
+    пользователь: ид,
+  });
+  try {
+    const ответ = await (await fetch(`${API}/api/paper/accept?${п}`, {cache: 'no-store'})).json();
+    if (ответ.ок) {
+      const слово = напр === 'LONG' ? 'Лонг ↗' : 'Шорт ↘';
+      показатьИтог(`✅ Записано: ${ответ.тикер} ${слово}\n`
+        + `Вход ${цена(ответ.вход)}  ·  Стоп ${цена(ответ.sl)}  ·  Тейк ${цена(ответ.tp)}\n`
+        + `Риск ${ответ.риск_процент}% · тренировка, денег не тратит`, true);
+      if (typeof loadProfile === 'function') loadProfile();
+    } else {
+      показатьИтог('Не записалось: ' + (ответ.ошибка || 'неизвестная причина'), false);
+    }
+  } catch (е) {
+    показатьИтог('Нет связи с сервером — попробуй ещё раз.', false);
+  }
+}
+
+function показатьИтог(текст, хорошо) {
+  let б = document.getElementById('итог-бумаги');
+  if (!б) {
+    б = document.createElement('div');
+    б.id = 'итог-бумаги';
+    б.style.cssText = 'margin:10px 0;padding:12px 14px;border-radius:12px;'
+      + 'font-size:13px;line-height:1.45;white-space:pre-line';
+    const кнопки = document.querySelector('.cta');
+    кнопки.parentElement.insertBefore(б, кнопки.nextSibling);
+  }
+  б.style.background = хорошо ? 'rgba(31,169,113,.16)' : 'rgba(226,74,74,.16)';
+  б.style.border = '1px solid ' + (хорошо ? 'rgba(31,169,113,.5)' : 'rgba(226,74,74,.5)');
+  б.textContent = текст;
+}
+
 function nextSignal() {
   const все = ['BTC','ETH','SOL','XRP','DOGE','ADA','SBER','AAPL','MSFT','NVDA','TSLA'];
   текущая = все[(все.indexOf(текущая)+1) % все.length];
@@ -1032,24 +1166,46 @@ function nextSignal() {
 }
 
 async function loadAnalytics() {
+  // INV-054: инструмент виден крупно, и его можно тут же сменить.
+  const все = ['BTC','ETH','SOL','XRP','DOGE','ADA','SBER','AAPL','MSFT','NVDA','TSLA'];
+  $('chips2').innerHTML = все
+    .map(т => `<button class="${т===текущая?'on':''}" onclick="выбратьНаАналитике('${т}')">${т}</button>`).join('');
+  $('anTicker').textContent = текущая;
+  $('anTf').textContent = '· по ' + текущая_окно;
   const о = await (await fetch(`${API}/api/liqmap?тикер=${текущая}`)).json();
   $('liq').innerHTML = о.уровни.map(у => `<div class="liqrow"><b>×${у.плечо}</b>
     <div class="up">лонги → ${цена(у.лонг)}</div><div class="dn">шорты → ${цена(у.шорт)}</div></div>`).join('');
   const с = await (await fetch(`${API}/api/candles?тикер=${текущая}`)).json();
   кривая('chart2', с.ряд);
+  $('chart2').style.opacity = с.ряд && с.ряд.length ? '1' : '.35';
   const сиг = await (await fetch(`${API}/api/signal?тикер=${текущая}`)).json();
   $('ind').textContent = `RSI ${сиг.rsi ?? '—'} · тренд ${сиг.тренд} · объём и уровни — в списке`;
 }
 
+let текущая_окно = '24ч';
+function выбратьНаАналитике(т) { текущая = т; loadAnalytics(); }
+
 async function loadProfile() {
   // INV-039-alt: в Telegram имя берём из tg.initDataUnsafe, в браузере — «гость».
   const u = вТелеграме ? (tg.initDataUnsafe?.user || {}) : {};
-  const о = await (await fetch(`${API}/api/profile?id=${u.id||''}&name=${encodeURIComponent(u.first_name||'')}`)).json();
+    // INV-054: пояс спрашивающего, а не сервера. Москва видела владивостокское
+  // время, потому что сервер подставлял свой пояс всем.
+  const свойПояс = мойПояс();
+  const о = await (await fetch(`${API}/api/profile?id=${u.id||''}&name=${encodeURIComponent(u.first_name||'')}`
+    + `&tz=${encodeURIComponent(свойПояс)}`)).json();
   const имя = u.first_name || 'гость';
   $('greet').textContent = `Привет, ${имя}!`;
   $('pname').textContent = `Привет, ${имя}!`;
   $('puid').textContent = u.id || 'браузер';
   $('ptime').textContent = о.время;
+  // В шапке — тот пояс, в котором живёт человек, с понятным смещением.
+  // +0300 -> UTC+3, +1000 -> UTC+10: человек читает «UTC+3», а не «UTC+0300».
+  const сырое = (о.utc_смещение || '').replace(/[^0-9+-]/g, '');
+  const знак = сырое.startsWith('-') ? '−' : '+';
+  const часы = parseInt(сырое.slice(1, 3) || '0', 10);
+  const минуты = parseInt(сырое.slice(3, 5) || '0', 10);
+  const смещ = сырое ? `UTC${знак}${часы}${минуты ? ':' + String(минуты).padStart(2, '0') : ''}` : '';
+  $('tz').textContent = `${о.пояс}${смещ ? ' (' + смещ + ')' : ''}`;
   $('sTrades').textContent = о.статистика.сделок;
   $('sInv').textContent = о.статистика.invited;
   $('ptariff').textContent = о.тариф;
@@ -1267,6 +1423,46 @@ document.querySelectorAll('#report-level button').forEach(б => {
   б.onclick = () => выбратьУровень(б.dataset.level);
 });
 
+// INV-061 шаг 1: фильтр «какие сигналы получать» — крипта / биржа / всё.
+async function сохранитьФильтр(что) {
+  const п = new URLSearchParams({пользователь: кто()});
+  if (что.категория) п.set('категория', что.категория);
+  if (что.частота) п.set('частота', что.частота);
+  try { await fetch(`${API}/api/signals/filter?${п.toString()}`, {cache: 'no-store'}); }
+  catch (e) { /* сеть недоступна — сохранится при следующем заходе */ }
+}
+
+async function загрузитьФильтр() {
+  try {
+    const о = await (await fetch(`${API}/api/signals/filter?пользователь=${encodeURIComponent(кто())}`,
+                                 {cache: 'no-store'})).json();
+    if (о && о.категория) {
+      document.querySelectorAll('#signal-category button').forEach(б =>
+        б.classList.toggle('on', б.dataset.cat === о.категория));
+    }
+    if (о && о.частота) {
+      document.querySelectorAll('#signal-freq button').forEach(б =>
+        б.classList.toggle('on', б.dataset.freq === о.частота));
+    }
+  } catch (e) { /* сеть недоступна — остаётся разметка по умолчанию */ }
+}
+
+document.querySelectorAll('#signal-category button').forEach(б => б.onclick = () => {
+  document.querySelectorAll('#signal-category button').forEach(о =>
+    о.classList.toggle('on', о === б));
+  сохранитьФильтр({категория: б.dataset.cat});
+  const подсказка = $('signal-category-hint');
+  if (подсказка) {
+    const к = б.dataset.cat;
+    подсказка.innerHTML = к === 'крипта'
+      ? '<b>Крипта</b> — приходят только сигналы по монетам: BTC, ETH, SOL…'
+      : к === 'биржа'
+        ? '<b>Биржа</b> — приходят только сигналы по акциям: AAPL, MSFT, SBER…'
+        : '<b>Всё</b> — приходят все сигналы: и крипта, и биржа.';
+  }
+});
+загрузитьФильтр();
+
 // Порядок: localStorage → бэкенд → 3%. Первое число побеждает, NaN исключён.
 async function загрузитьРиск() {
   const изПамяти = рискИзПамяти();
@@ -1375,6 +1571,7 @@ $('offer-accept').onclick = async () => {
 
 document.querySelectorAll('[data-freq]').forEach(б => б.onclick = () => {
   document.querySelectorAll('[data-freq]').forEach(о => о.classList.toggle('on', о === б));
+  сохранитьФильтр({частота: б.dataset.freq});
 });
 document.querySelectorAll('[data-ex]').forEach(б => б.onclick = () => {
   биржа = б.dataset.ex;
@@ -1390,6 +1587,34 @@ setInterval(() => { if (перспективно) перспективы(); }, 6
 
 // INV-050 ШАГ 4.1: PWA. Каркас кэшируется, данные (/api/*) — всегда из сети.
 // Внутри Telegram SW не нужен: там страница живёт в вебвью, а не на рабочем столе.
+// INV-054: график раньше был «фотографией» — построился один раз и замер.
+// Теперь цена на экране обновляется сама. 15 с — баланс между живостью и
+// лимитами биржи; при скрытой вкладке не дёргаем сеть зря.
+let живоСчётчик = 0;
+async function живойГрафик() {
+  if (document.hidden) return;
+  const с = await (await fetch(`${API}/api/candles?тикер=${текущая}&tf=${tf}&_=${Date.now()}`,
+                               {cache: 'no-store'})).json().catch(() => null);
+  if (!с || !с.ряд || !с.ряд.length) return;
+  кривая('chart', с.ряд);
+  живоСчётчик++;
+  const метка = document.getElementById('живо');
+  if (метка) метка.textContent = 'живой · ' + new Date().toLocaleTimeString('ru-RU',
+    {hour: '2-digit', minute: '2-digit', second: '2-digit'});
+}
+setInterval(живойГрафик, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) живойГрафик(); });
+
+// INV-054: кнопки 12ч/24ч/… раньше ничего не делали — теперь задают окно.
+document.getElementById('tf2')?.addEventListener('click', (е) => {
+  const кнопка = е.target.closest('button');
+  if (!кнопка) return;
+  document.querySelectorAll('#tf2 button').forEach(б => б.classList.remove('on'));
+  кнопка.classList.add('on');
+  текущая_окно = кнопка.textContent.trim();
+  loadAnalytics();
+});
+
 if ('serviceWorker' in navigator && !вТелеграме && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* офлайн-режим просто не включится */ });
 }

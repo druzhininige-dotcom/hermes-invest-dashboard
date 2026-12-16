@@ -91,3 +91,42 @@ def дополнить_маршруты(модуль) -> dict:
 
     модуль.маршруты_с_параметрами = маршруты_с_параметрами
     return модуль.маршруты_с_параметрами()
+
+
+# ── CORS: страница живёт на GitHub Pages и ходит к нам с другого домена ──────
+# Без этого браузер блокирует ответ: «No Access-Control-Allow-Origin header».
+# Замороженный класс обработчика не правим — подменяем `end_headers` через
+# подкласс в памяти (как и маршрут).
+
+_РАЗРЕШЁННЫЕ = (
+    "https://druzhininige-dotcom.github.io",
+    "https://109.107.181.173.nip.io",
+)
+
+
+def _origin(handler) -> str:
+    """Origin запроса, если он нам известен; иначе — пусто (без заголовка)."""
+    о = (handler.headers.get("Origin") or "").strip()
+    return о if о in _РАЗРЕШЁННЫЕ else ""
+
+
+def дополнить_cors(модуль) -> None:
+    """Отдать CORS-заголовки и ответить на preflight OPTIONS (иначе 501)."""
+    старый = модуль.Обработчик
+
+    class ОбработчикС(старый):
+        def end_headers(self):
+            о = _origin(self)
+            if о:
+                self.send_header("Access-Control-Allow-Origin", о)
+                self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type")
+                self.send_header("Vary", "Origin")
+            super().end_headers()
+
+        def do_OPTIONS(self):  # noqa: N802
+            self.send_response(204)
+            self.end_headers()
+
+    модуль.Обработчик = ОбработчикС
+

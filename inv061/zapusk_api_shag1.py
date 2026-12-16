@@ -27,6 +27,7 @@ import api_мини_апп as api  # noqa: E402
 import фильтр_сигналов as фильтр  # noqa: E402
 
 фильтр.дополнить_маршруты(api)
+фильтр.дополнить_cors(api)
 
 if __name__ == "__main__":
     raise SystemExit(api.главный(sys.argv[1:]))

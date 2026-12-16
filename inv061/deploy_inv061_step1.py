@@ -49,9 +49,9 @@ HTML_ИСТОЧНИК = "mini_app.html"
     "podpischiki.py":      "41d137c7c3a6cdaa5c46df6ca22defc5a5e39fc8daf679b8194290bf7b626e3d",
     "ux_mira.py":          "5abad98081bc32f9735529c3a65c6d58d73a36d9390faa02deab9cfa9266bd67",
     "follow_up.py":        "2eaf7563950aba537bd65fe99276a8fb1a8afc7c27f8a0c6d05f98b7e966e44f",
-    "filtr_signalov.py":   "46f3039b1710cffb96572e313f28056541da81e439e619d2a3bda69ce3383d7c",
-    "zapusk_api_shag1.py": "cba6a5fd76ef622ef5e204d40268e80db169fd989051c8d62dcb7fe77b9330c1",
-    "mini_app.html":       "9b29825d3fdc19c656caac69ed5983908ec4fb83aa511b1f4ec9d4fe74f2b79c",
+    "filtr_signalov.py":   "0bd209d44db8c2a08602bb33f05f719a06085e19a2ba833d7af67e67dd5e6ce7",
+    "zapusk_api_shag1.py": "edd997a2b67b360c62e6f8485b8eedd51c0a1734a4f226ac6c7a3587d44efbcb",
+    "mini_app.html":       "98f9251bfb958167031652e4c43292ebb9910d2d8c2987dbbebd86efd4845755",
 }
 
 
@@ -214,6 +214,28 @@ def main() -> int:
             провалов += 1
     except Exception as е:
         print(f"  латиница user+category=crypto: НЕ ОТВЕЧАЕТ — {type(е).__name__} {str(е)[:90]}")
+        провалов += 1
+
+    # CORS: страница на GitHub Pages ходит к нам с другого домена
+    try:
+        зап = urllib.request.Request(
+            база + "/api/market",
+            headers={"Origin": "https://druzhininige-dotcom.github.io"})
+        with urllib.request.urlopen(зап, timeout=30) as r:
+            cors = r.headers.get("Access-Control-Allow-Origin")
+        зап2 = urllib.request.Request(
+            база + "/api/market", method="OPTIONS",
+            headers={"Origin": "https://druzhininige-dotcom.github.io",
+                     "Access-Control-Request-Method": "GET"})
+        with urllib.request.urlopen(зап2, timeout=30) as r2:
+            код_опт = r2.status
+        ок_cors = cors == "https://druzhininige-dotcom.github.io" and код_опт in (200, 204)
+        print(f"  CORS для github.io: Allow-Origin={cors}, OPTIONS={код_опт} — "
+              f"{'ОК' if ок_cors else 'НЕ ОК'}")
+        if not ок_cors:
+            провалов += 1
+    except Exception as е:
+        print(f"  CORS: НЕ ОТВЕЧАЕТ — {type(е).__name__} {str(е)[:90]}")
         провалов += 1
 
     print()
