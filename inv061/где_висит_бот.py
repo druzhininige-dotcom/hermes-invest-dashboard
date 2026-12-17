@@ -70,10 +70,10 @@ print("\n=== 5) потоки ===")
 print(f"  всего потоков: {len(потоки)}")
 for т in потоки[:12]:
     try:
-        с = open(т, encoding="utf-8").read()
+        s = open(т, encoding="utf-8").read()
         # поле 2 — имя в скобках, поле 3 — состояние
-        имя = с[s.index("(") + 1:с.rindex(")")]
-        после = с[s.rindex(")") + 2:].split()
+        имя = s[s.index("(") + 1:s.rindex(")")]
+        после = s[s.rindex(")") + 2:].split()
         print(f"    {т.split('/')[-2]:>6} {имя[:20]:20} состояние={после[0]} "
               f"utime={после[12] if len(после) > 12 else '?'}")
     except OSError:
