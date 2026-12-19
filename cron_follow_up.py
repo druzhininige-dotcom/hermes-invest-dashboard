@@ -31,7 +31,10 @@ import follow_up as С  # noqa: E402
 
 # Группа «Крипта ИИ»: туда идут ТОЛЬКО положительные (won) сработавшие сигналы.
 # Решение владельца 18.12.2026: «1 только won».
+# Бот @hermes_invest_vl_bot в группу НЕ добавлен (Telegram: chat not found) —
+# шлём токеном бота-участника группы (KRIPTA_BOT_TOKEN / LIDAI_BOT_TOKEN).
 ГРУППА = -5503668698
+ТОКЕН_ГРУППЫ_ENV = ("KRIPTA_BOT_TOKEN", "LIDAI_BOT_TOKEN")
 
 
 def цена_тикера(тикер: str) -> float | None:
@@ -126,6 +129,25 @@ def отправить(кому: int | str, текст: str, ответ_на: in
     asyncio.run(_шлём())
 
 
+def _токен_группы() -> str | None:
+    """Токен бота, который реально сидит в группе «Крипта ИИ».
+
+    @hermes_invest_vl_bot в группу не добавлен (chat not found), там
+    @lidai_igaming_bot / @lidai_leads1_bot. Значения не печатаются.
+    """
+    try:
+        стр = (КОРЕНЬ / ".env").read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        return None
+    for имя in ТОКЕН_ГРУППЫ_ENV:
+        for с in стр:
+            if с.startswith(имя + "="):
+                з = с.split("=", 1)[1].strip().strip('"').strip("'")
+                if з:
+                    return з
+    return None
+
+
 def отправить_в_группу(текст: str) -> None:
     """Положительный (won) сигнал — в группу «Крипта ИИ».
 
@@ -134,18 +156,18 @@ def отправить_в_группу(текст: str) -> None:
     Если отправка упала (бота нет в группе, сеть) — пишем в лог и не роняем
     прогон: уведомление автору уже ушло.
     """
+    ток = _токен_группы()
+    if not ток:
+        отметить_лог("группа: нет токена (KRIPTA_BOT_TOKEN/LIDAI_BOT_TOKEN)")
+        return
     try:
         from aiogram import Bot
-        try:
-            from bot_signals import токен
-        except ImportError:
-            from бот_сигналов import токен
     except Exception as е:  # noqa: BLE001
         отметить_лог(f"группа: бот недоступен {type(е).__name__}")
         return
 
     async def _шлём() -> None:
-        бот = Bot(token=токен())
+        бот = Bot(token=ток)
         try:
             await бот.send_message(ГРУППА, текст)
         except Exception as е:  # noqa: BLE001
